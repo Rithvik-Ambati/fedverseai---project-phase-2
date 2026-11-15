@@ -9,6 +9,7 @@
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
+\usepackage{adjustbox}
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}

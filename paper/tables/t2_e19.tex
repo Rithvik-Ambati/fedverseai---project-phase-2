@@ -4,6 +4,7 @@
 \scriptsize
 \caption{E19: behavioural information leakage. Ridge regression from what an observer sees to a hospital's private label prior (Dirichlet(0.5) skew, 20 seeds: train 0--9, test 10--19). $R^2\le0$: no linear leakage found.}
 \label{tab:e19}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{lrr}
 \toprule
 channel observed by the auditor & held-out $R^2$ of the hospital's label prior & test rows \\
@@ -15,5 +16,6 @@ sketch only & -0.186 & 1097 \\
 MPC output (one score per hospital) & -0.009 & 1097 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 
 \end{table}

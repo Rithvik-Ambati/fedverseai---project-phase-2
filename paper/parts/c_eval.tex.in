@@ -6,44 +6,72 @@
 
 \subsection{E1: norm-bounded poisoning}
 Table~\ref{tab:e1} and Fig.~\ref{fig:e1}. The base platform never flags a label-flipping hospital: all attacker updates satisfy the norm bound. Aegis-FL bans @@V("e1_poisoning","det_ban",scenario="flip100",system="Aegis-FL",scale=100,fmt=".0f")@@\% of full label flippers (flagged: @@V("e1_poisoning","det_flag",scenario="flip100",system="Aegis-FL",scale=100,fmt=".0f")@@\%), with a time to ban of @@PM("e1_poisoning","ttd_ban",scenario="flip100",system="Aegis-FL",fmt=".1f")@@ rounds, and @@V("e1_poisoning","det_ban",scenario="flip25",system="Aegis-FL",scale=100,fmt=".0f")@@\% of 25\% flippers. The paired ban difference to the original platform is significant for flip100 ($p=$@@P("e1_poisoning","det_ban","Aegis-FL","Original",scenario="flip100")@@), flip50 ($p=$@@P("e1_poisoning","det_ban","Aegis-FL","Original",scenario="flip50")@@) and not for flip25 ($p=$@@P("e1_poisoning","det_ban","Aegis-FL","Original",scenario="flip25")@@; Table~\ref{tab:sig}). \textbf{Detection is partial:} a majority of attackers are not banned within the run, and an attacker still reaches the aggregate in @@V("e1_poisoning","attack_rounds_in_agg",scenario="flip100",system="Aegis-FL")@@ of @@V("e1_poisoning","attack_rounds_total",scenario="flip100",system="Aegis-FL",fmt=".0f")@@ attack rounds on average (original: @@V("e1_poisoning","attack_rounds_in_agg",scenario="flip100",system="Original")@@). \textbf{Accuracy is not significantly improved:} the final-accuracy difference to the original is @@SUB("e1_poisoning","acc","Aegis-FL","Original",scenario="flip100",fmt="+.3f")@@ for flip100 with $p=$@@P("e1_poisoning","acc","Aegis-FL","Original",scenario="flip100")@@; one label-flipping hospital out of eight does not hurt the original platform enough for a gain to be visible. Detection, not accuracy, is the supported claim. The ZK-norm-proof and validation-gate rows reject nothing: the attacks are in bound.
+\begin{figure}[t]
+\centering
 \figimg{F27_e1_poisoning_detection}{\columnwidth}
+\caption{E1: norm-bounded poisoning: attackers banned and final test accuracy per scenario and system.}
 \label{fig:e1}
+\end{figure}
 \input{tables/t_e1}
 \input{tables/t_sig}
 
 \subsection{E2: heterogeneity and false positives}
 Table~\ref{tab:e2}. Under Dirichlet(0.3) label skew, honest hospitals are banned in @@V("e2_confusion","banned",n=8,klass="honest_noniid",scale=100,fmt=".1f")@@\% of hospital-runs at 8 hospitals and @@V("e2_confusion","banned",n=16,klass="honest_noniid",scale=100,fmt=".1f")@@\% at 16; the benign prior-shift hospital is mostly left uncertain rather than suspicious at 8 hospitals (clean @@V("e2_confusion","clean",n=8,klass="shift",scale=100,fmt=".0f")@@\%) and banned in @@V("e2_confusion","banned",n=16,klass="shift",scale=100,fmt=".0f")@@\% at 16. Benign heterogeneity is therefore not free: it costs uncertain states and a small number of wrongful bans, which the two-strike semantic rule bounds but does not remove. \textbf{The mimicking hospital stays clean in @@V("e2_confusion","clean",n=8,klass="mimic",scale=100,fmt=".0f")@@\% of runs at 8 hospitals: this attacker evades the detector} (it also does little damage; see Table~\ref{tab:e6}).
+\begin{figure}[t]
+\centering
 \figimg{F31_e2_confusion}{0.85\columnwidth}
+\caption{E2: outcome of the full system per hospital class (16 hospitals, Dirichlet(0.3) label skew).}
+\end{figure}
 \input{tables/t_e2}
 
 \subsection{E3: audit budget}
 Table~\ref{tab:e3}, Fig.~\ref{fig:e3}. With 16 hospitals and the same expected audits per round, Aegis-FL with trust-driven verification bans more attackers than uniform auditing at a 10\% budget (@@V("e3_audit_budget","det_ban",system="Aegis-FL fixed audits 10%",scale=100,fmt=".0f")@@\% versus @@V("e3_audit_budget","det_ban",system="fixed 10% (verify all audited)",scale=100,fmt=".0f")@@\% pooled over the five attack scenarios) and, at a 25\% budget, bans more than uniform 50\% auditing (@@V("e3_audit_budget","det_ban",system="Aegis-FL fixed audits 25%",scale=100,fmt=".0f")@@\% versus @@V("e3_audit_budget","det_ban",system="fixed 50% (verify all audited)",scale=100,fmt=".0f")@@\%) at half the audit cost; uniform 100\% auditing still bans more (@@V("e3_audit_budget","det_ban",system="fixed 100% (verify all audited)",scale=100,fmt=".0f")@@\%) at four times that cost. \textbf{The adaptive probability allocation itself adds little:} at equal budget, Aegis-FL with adaptive audits and with fixed audits differ by at most eight points and in both directions (budget 10\%: @@V("e3_audit_budget","det_ban",system="Aegis-FL adaptive, budget 10%",scale=100,fmt=".0f")@@\% adaptive vs @@V("e3_audit_budget","det_ban",system="Aegis-FL fixed audits 10%",scale=100,fmt=".0f")@@\% fixed; budget 25\%: @@V("e3_audit_budget","det_ban",system="Aegis-FL adaptive, budget 25%",scale=100,fmt=".0f")@@\% vs @@V("e3_audit_budget","det_ban",system="Aegis-FL fixed audits 25%",scale=100,fmt=".0f")@@\%), well inside the sd. The gain comes from trust states and semantic verification, not from risk-proportional sampling.
+\begin{figure}[t]
+\centering
 \figimg{F28_e3_audit_budget}{\columnwidth}
+\caption{E3: detection versus audit expenditure and honest exposure.}
 \label{fig:e3}
+\end{figure}
 \input{tables/t_e3}
 
 \subsection{E4: collusion}
 Table~\ref{tab:e4}, Fig.~\ref{fig:e4}. Colluding hospitals sharing an anti-consensus direction are flagged at high rates, but at 40\% malicious they overwhelm the crowd-relative statistics: ban rate falls to @@V("e4_collusion","det_ban",n=16,frac=0.4,scenario="collude",system="Aegis-FL",scale=100,fmt=".0f")@@\% (16 hospitals) and @@V("e4_collusion","det_ban",n=32,frac=0.4,scenario="collude",system="Aegis-FL",scale=100,fmt=".0f")@@\% (32), and accuracy drops with it. \textbf{The coordination score gives no measurable benefit:} the variant without it bans as many or more colluders in most cells (16 hospitals, 10\%: @@V("e4_collusion","det_ban",n=16,frac=0.1,scenario="collude",system="Aegis-FL (no coordination score)",scale=100,fmt=".0f")@@\% without versus @@V("e4_collusion","det_ban",n=16,frac=0.1,scenario="collude",system="Aegis-FL",scale=100,fmt=".0f")@@\% with), and for alternating colluders it lowers ban rates. We report it as a negative result and do not claim coordination detection.
+\begin{figure}[t]
+\centering
 \figimg{F29_e4_collusion}{\columnwidth}
+\caption{E4: colluding hospitals flagged and banned versus malicious fraction.}
 \label{fig:e4}
+\end{figure}
 \input{tables/t_e4}
 
 \subsection{E5: backdoor and drift}
 Table~\ref{tab:e5}, Fig.~\ref{fig:e5}. \textbf{Aegis-FL does not defend against the backdoor.} Attack success rate is @@V("e5_backdoor_drift","asr",scenario="backdoor",system="Aegis-FL")@@ against @@V("e5_backdoor_drift","asr",scenario="backdoor",system="Original")@@ for the original; the flag rate is @@V("e5_backdoor_drift","det_flag",scenario="backdoor",system="Aegis-FL",scale=100,fmt=".0f")@@\% and no backdoor hospital is banned. Slow drift is flagged in @@V("e5_backdoor_drift","det_flag",scenario="drift",system="Aegis-FL",scale=100,fmt=".0f")@@\% of runs and banned in @@V("e5_backdoor_drift","det_ban",scenario="drift",system="Aegis-FL",scale=100,fmt=".0f")@@\%.
+\begin{figure}[t]
+\centering
 \figimg{F34_e5_backdoor_asr}{0.7\columnwidth}
+\caption{E5: backdoor attack success rate by system.}
 \label{fig:e5}
+\end{figure}
 \input{tables/t_e5}
 
 \subsection{E6: ablation}
 Table~\ref{tab:e6}, Fig.~\ref{fig:e6}. Temporal baselines alone (V1) flag the most attackers but with a false-flag rate of @@V("e6_ablation","fp_flag_rate",system="V1 +temporal",scale=100,fmt=".1f")@@\%; the heterogeneity adjustment (V2) cuts this to @@V("e6_ablation","fp_flag_rate",system="V2 +heterogeneity",scale=100,fmt=".1f")@@\% at similar recall. Replacing history by crowd thresholds raises the false ban rate to @@V("e6_ablation","fp_ban",system="full, history -> crowd thresholds",scale=100,fmt=".1f")@@\% (full: @@V("e6_ablation","fp_ban",system="V6 +adaptive audit (full)",scale=100,fmt=".1f")@@\%). The trust states trade flag recall for stability (flag rate @@V("e6_ablation","det_flag",system="V4 +coordination",scale=100,fmt=".0f")@@\% before, @@V("e6_ablation","det_flag",system="V5 +trust states",scale=100,fmt=".0f")@@\% after) while raising bans (@@V("e6_ablation","det_ban",system="V4 +coordination",scale=100,fmt=".0f")@@\% to @@V("e6_ablation","det_ban",system="V5 +trust states",scale=100,fmt=".0f")@@\%). Removing the quarantine buffer lowers the flag rate to @@V("e6_ablation","det_flag",system="full, no quarantine buffer",scale=100,fmt=".0f")@@\% against @@V("e6_ablation","det_flag",system="V6 +adaptive audit (full)",scale=100,fmt=".0f")@@\%, consistent with attackers otherwise poisoning their own baselines. Differences between adjacent variants are often inside one sd.
+\begin{figure}[t]
+\centering
 \figimg{F30_e6_ablation}{\columnwidth}
+\caption{E6: detector ablation: attackers banned and false flags.}
 \label{fig:e6}
+\end{figure}
 \input{tables/t_e6}
 
 \subsection{E7: comparison with robust aggregation}
 Tables~\ref{tab:e7} and \ref{tab:e7b}, Fig.~\ref{fig:e7}. The robust aggregators and FLTrust see plaintext individual updates and train without DP, so their accuracy is higher than that of any DP system here and \textbf{no accuracy conclusion should be drawn from this table}. What it shows is that, at this attack strength, coordinate median, trimmed mean and Multi-Krum lose almost nothing, and Aegis-FL does not exceed any of them on accuracy. For the backdoor, ASR is lowest for Multi-Krum (@@V("e7_baselines","asr",scenario="backdoor",system="Multi-Krum")@@), FLTrust (@@V("e7_baselines","asr",scenario="backdoor",system="FLTrust (needs root set)")@@) and trimmed mean (@@V("e7_baselines","asr",scenario="backdoor",system="Trimmed mean")@@) versus @@V("e7_baselines","asr",scenario="backdoor",system="Aegis-FL")@@ for Aegis-FL. The comparison favours the baselines on the attacks tested; Aegis-FL's contribution is that a defence is possible \emph{under} secure aggregation and DP, which these baselines cannot provide.
+\begin{figure}[t]
+\centering
 \figimg{F32_e7_baselines}{\columnwidth}
+\caption{E7: final accuracy by attack scenario for robust aggregation baselines and Aegis-FL (baselines run without DP; not comparable in accuracy).}
 \label{fig:e7}
+\end{figure}
 \input{tables/t_e7}
 \input{tables/t_e7b}
 
@@ -54,8 +82,12 @@ Table~\ref{tab:e8} and Table~\ref{tab:e8chain}. A summary is @@V("e8_overhead","
 
 \subsection{E9: privacy of the behaviour channel}
 Table~\ref{tab:e9}, Fig.~\ref{fig:e9}. \textbf{Protecting the behaviour channel with noise destroys detection.} At noise standard deviation $0.1$ per normalised coordinate the full-label-flip ban rate falls from @@V("e9_summary_privacy","det_ban",scenario="flip100",system="summary noise s=0.0",scale=100,fmt=".0f")@@\% to @@V("e9_summary_privacy","det_ban",scenario="flip100",system="summary noise s=0.1",scale=100,fmt=".0f")@@\% (flag rate @@V("e9_summary_privacy","det_flag",scenario="flip100",system="summary noise s=0.0",scale=100,fmt=".0f")@@\% to @@V("e9_summary_privacy","det_flag",scenario="flip100",system="summary noise s=0.1",scale=100,fmt=".0f")@@\%), and at $0.25$ detection is zero. The monitor's utility rests on the unnoised summary being visible to the auditor under assumption A1; we give no private-monitoring result.
+\begin{figure}[t]
+\centering
 \figimg{F33_e9_summary_privacy}{0.8\columnwidth}
+\caption{E9: privacy of the behaviour channel: detection versus noise on the normalised summary.}
 \label{fig:e9}
+\end{figure}
 \input{tables/t_e9}
 
 \subsection{E10: forged summaries}

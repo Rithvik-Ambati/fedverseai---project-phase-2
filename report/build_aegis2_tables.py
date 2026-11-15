@@ -144,7 +144,7 @@ def t_e15():
     m = load("e15b_mimicry_early")
     if m is not None:
         tex(grouped(m, ["scenario", "system"], spec), "t2_e15b", "E15b: static (\\texttt{mimic\\_dyn}) and full adaptive mimicry, 8 hospitals.",
-            "tab:e15b", "llrrrrrrrrr")
+            "tab:e15b", "llrrrrrrrr")
 
 
 def t_e16():

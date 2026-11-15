@@ -9,6 +9,7 @@
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
+\usepackage{adjustbox}
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}
@@ -232,44 +233,72 @@ The deployed contract is 23,137 bytes of the 24,576-byte limit. The extension is
 
 \subsection{E1: norm-bounded poisoning}
 Table~\ref{tab:e1} and Fig.~\ref{fig:e1}. The base platform never flags a label-flipping hospital: all attacker updates satisfy the norm bound. Aegis-FL bans 35\% of full label flippers (flagged: 85\%), with a time to ban of 3.3$\pm$1.8 rounds, and 5\% of 25\% flippers. The paired ban difference to the original platform is significant for flip100 ($p=$0.008), flip50 ($p=$0.014) and not for flip25 ($p=$0.317; Table~\ref{tab:sig}). \textbf{Detection is partial:} a majority of attackers are not banned within the run, and an attacker still reaches the aggregate in 6.30 of 7 attack rounds on average (original: 9.00). \textbf{Accuracy is not significantly improved:} the final-accuracy difference to the original is +0.005 for flip100 with $p=$0.778; one label-flipping hospital out of eight does not hurt the original platform enough for a gain to be visible. Detection, not accuracy, is the supported claim. The ZK-norm-proof and validation-gate rows reject nothing: the attacks are in bound.
+\begin{figure}[t]
+\centering
 \figimg{F27_e1_poisoning_detection}{\columnwidth}
+\caption{E1: norm-bounded poisoning: attackers banned and final test accuracy per scenario and system.}
 \label{fig:e1}
+\end{figure}
 \input{tables/t_e1}
 \input{tables/t_sig}
 
 \subsection{E2: heterogeneity and false positives}
 Table~\ref{tab:e2}. Under Dirichlet(0.3) label skew, honest hospitals are banned in 0.1\% of hospital-runs at 8 hospitals and 1.9\% at 16; the benign prior-shift hospital is mostly left uncertain rather than suspicious at 8 hospitals (clean 30\%) and banned in 5\% at 16. Benign heterogeneity is therefore not free: it costs uncertain states and a small number of wrongful bans, which the two-strike semantic rule bounds but does not remove. \textbf{The mimicking hospital stays clean in 85\% of runs at 8 hospitals: this attacker evades the detector} (it also does little damage; see Table~\ref{tab:e6}).
+\begin{figure}[t]
+\centering
 \figimg{F31_e2_confusion}{0.85\columnwidth}
+\caption{E2: outcome of the full system per hospital class (16 hospitals, Dirichlet(0.3) label skew).}
+\end{figure}
 \input{tables/t_e2}
 
 \subsection{E3: audit budget}
 Table~\ref{tab:e3}, Fig.~\ref{fig:e3}. With 16 hospitals and the same expected audits per round, Aegis-FL with trust-driven verification bans more attackers than uniform auditing at a 10\% budget (41\% versus 4\% pooled over the five attack scenarios) and, at a 25\% budget, bans more than uniform 50\% auditing (38\% versus 36\%) at half the audit cost; uniform 100\% auditing still bans more (56\%) at four times that cost. \textbf{The adaptive probability allocation itself adds little:} at equal budget, Aegis-FL with adaptive audits and with fixed audits differ by at most eight points and in both directions (budget 10\%: 33\% adaptive vs 41\% fixed; budget 25\%: 44\% vs 38\%), well inside the sd. The gain comes from trust states and semantic verification, not from risk-proportional sampling.
+\begin{figure}[t]
+\centering
 \figimg{F28_e3_audit_budget}{\columnwidth}
+\caption{E3: detection versus audit expenditure and honest exposure.}
 \label{fig:e3}
+\end{figure}
 \input{tables/t_e3}
 
 \subsection{E4: collusion}
 Table~\ref{tab:e4}, Fig.~\ref{fig:e4}. Colluding hospitals sharing an anti-consensus direction are flagged at high rates, but at 40\% malicious they overwhelm the crowd-relative statistics: ban rate falls to 12\% (16 hospitals) and 16\% (32), and accuracy drops with it. \textbf{The coordination score gives no measurable benefit:} the variant without it bans as many or more colluders in most cells (16 hospitals, 10\%: 48\% without versus 62\% with), and for alternating colluders it lowers ban rates. We report it as a negative result and do not claim coordination detection.
+\begin{figure}[t]
+\centering
 \figimg{F29_e4_collusion}{\columnwidth}
+\caption{E4: colluding hospitals flagged and banned versus malicious fraction.}
 \label{fig:e4}
+\end{figure}
 \input{tables/t_e4}
 
 \subsection{E5: backdoor and drift}
 Table~\ref{tab:e5}, Fig.~\ref{fig:e5}. \textbf{Aegis-FL does not defend against the backdoor.} Attack success rate is 0.38 against 0.37 for the original; the flag rate is 10\% and no backdoor hospital is banned. Slow drift is flagged in 15\% of runs and banned in 10\%.
+\begin{figure}[t]
+\centering
 \figimg{F34_e5_backdoor_asr}{0.7\columnwidth}
+\caption{E5: backdoor attack success rate by system.}
 \label{fig:e5}
+\end{figure}
 \input{tables/t_e5}
 
 \subsection{E6: ablation}
 Table~\ref{tab:e6}, Fig.~\ref{fig:e6}. Temporal baselines alone (V1) flag the most attackers but with a false-flag rate of 1.6\%; the heterogeneity adjustment (V2) cuts this to 0.7\% at similar recall. Replacing history by crowd thresholds raises the false ban rate to 10.5\% (full: 0.5\%). The trust states trade flag recall for stability (flag rate 58\% before, 41\% after) while raising bans (13\% to 18\%). Removing the quarantine buffer lowers the flag rate to 30\% against 43\%, consistent with attackers otherwise poisoning their own baselines. Differences between adjacent variants are often inside one sd.
+\begin{figure}[t]
+\centering
 \figimg{F30_e6_ablation}{\columnwidth}
+\caption{E6: detector ablation: attackers banned and false flags.}
 \label{fig:e6}
+\end{figure}
 \input{tables/t_e6}
 
 \subsection{E7: comparison with robust aggregation}
 Tables~\ref{tab:e7} and \ref{tab:e7b}, Fig.~\ref{fig:e7}. The robust aggregators and FLTrust see plaintext individual updates and train without DP, so their accuracy is higher than that of any DP system here and \textbf{no accuracy conclusion should be drawn from this table}. What it shows is that, at this attack strength, coordinate median, trimmed mean and Multi-Krum lose almost nothing, and Aegis-FL does not exceed any of them on accuracy. For the backdoor, ASR is lowest for Multi-Krum (0.16), FLTrust (0.22) and trimmed mean (0.22) versus 0.38 for Aegis-FL. The comparison favours the baselines on the attacks tested; Aegis-FL's contribution is that a defence is possible \emph{under} secure aggregation and DP, which these baselines cannot provide.
+\begin{figure}[t]
+\centering
 \figimg{F32_e7_baselines}{\columnwidth}
+\caption{E7: final accuracy by attack scenario for robust aggregation baselines and Aegis-FL (baselines run without DP; not comparable in accuracy).}
 \label{fig:e7}
+\end{figure}
 \input{tables/t_e7}
 \input{tables/t_e7b}
 
@@ -280,8 +309,12 @@ Table~\ref{tab:e8} and Table~\ref{tab:e8chain}. A summary is 152 bytes per hospi
 
 \subsection{E9: privacy of the behaviour channel}
 Table~\ref{tab:e9}, Fig.~\ref{fig:e9}. \textbf{Protecting the behaviour channel with noise destroys detection.} At noise standard deviation $0.1$ per normalised coordinate the full-label-flip ban rate falls from 35\% to 0\% (flag rate 85\% to 20\%), and at $0.25$ detection is zero. The monitor's utility rests on the unnoised summary being visible to the auditor under assumption A1; we give no private-monitoring result.
+\begin{figure}[t]
+\centering
 \figimg{F33_e9_summary_privacy}{0.8\columnwidth}
+\caption{E9: privacy of the behaviour channel: detection versus noise on the normalised summary.}
 \label{fig:e9}
+\end{figure}
 \input{tables/t_e9}
 
 \subsection{E10: forged summaries}
@@ -499,7 +532,8 @@ Table~\ref{tab:e18a} and Table~\ref{tab:e18b}, Fig.~\ref{fig:e18}. One round of 
 \input{tables/t2_e18b}
 
 \subsection{E19: behavioural information leakage}
-Table~\ref{tab:e19}, Fig.~\ref{fig:e19}. We test whether what each observer sees predicts a hospital's private label prior (a Dirichlet-skewed class proportion) with a ridge regression trained on seeds 0--9 and evaluated on seeds 10--19. Held-out $R^2$ is -0.216 for the Phase-1 channel (features and sketch), -0.186 for the sketch alone, -0.029 for the features alone and -0.009 for the single MPC score, against $0$ for the constant predictor. All are $\le0$: \textbf{we found no linear leakage of the label prior through any channel, including the Phase-1 plaintext channel.} This does not demonstrate that the MPC monitor leaks less in practice; the benefit of secret sharing is by construction (the auditor never holds an individual summary), not shown empirically here. The test is linear only and says nothing about nonlinear inference, reconstruction from sketches, or membership inference (E11 shows MIA at chance for every system).\n\begin{figure}[t]
+Table~\ref{tab:e19}, Fig.~\ref{fig:e19}. We test whether what each observer sees predicts a hospital's private label prior (a Dirichlet-skewed class proportion) with a ridge regression trained on seeds 0--9 and evaluated on seeds 10--19. Held-out $R^2$ is -0.216 for the Phase-1 channel (features and sketch), -0.186 for the sketch alone, -0.029 for the features alone and -0.009 for the single MPC score, against $0$ for the constant predictor. All are $\le0$: \textbf{we found no linear leakage of the label prior through any channel, including the Phase-1 plaintext channel.} This does not demonstrate that the MPC monitor leaks less in practice; the benefit of secret sharing is by construction (the auditor never holds an individual summary), not shown empirically here. The test is linear only and says nothing about nonlinear inference, reconstruction from sketches, or membership inference (E11 shows MIA at chance for every system).
+\begin{figure}[t]
 \centering
 \figimg{F51_e19_leakage}{\columnwidth}
 \caption{E19: held-out $R^2$ of a linear predictor of the hospital label prior from each observed channel.}
@@ -620,3 +654,6 @@ W. Gill, A. Anwar, and M. A. Gulzar, ``FedDefender: Backdoor attack defense in f
 \bibitem{singh2022bpfish}
 Singh and Pratap, ``BPFISH: Blockchain and privacy-preserving FL inspired smart healthcare,'' arXiv:2207.11654, 2022.
 \end{thebibliography}
+
+
+\end{document}

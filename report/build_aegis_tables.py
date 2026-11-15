@@ -104,7 +104,7 @@ def e4():
     t = grouped(df, ["n", "scenario", "frac", "system"], {"flag": ("det_flag", 2), "ban": ("det_ban", 2),
                                                           "FP flag": ("fp_flag_rate", 3), "acc": ("acc", 3)})
     tex(t, "t_e4", "E4: collusion (shared anti-consensus direction). frac = malicious fraction; flag/ban = fraction of colluders.",
-        "tab:e4", "rllrrrrr")
+        "tab:e4", "rlllrrrrr")
 
 
 def e5():
