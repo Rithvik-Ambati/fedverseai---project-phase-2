@@ -106,6 +106,8 @@ We make the following contributions, each checked against the related work of Se
 
 \textbf{Adaptive trust and verifiable robustness.} Palit \cite{palit2025trust} treats the defence as a sequential decision problem and uses a trust-aware Deep Q-Network to update client trust and choose aggregation; Lesaignoux et al.\ \cite{lesaignoux2026verifiable} make cosine-similarity-based outlier exclusion publicly verifiable with commitments and zero-knowledge proofs. Both are close in spirit to the trust and verifiability parts of this paper. We did not re-implement either: we cite them qualitatively and make no numerical comparison. Our setting differs in three ways that we can state precisely: detection is built around per-hospital quarantined baselines and a cross-hospital offset (cross-silo heterogeneity), the trust layer drives \emph{audit probabilities} rather than aggregation weights, and the policy is committed on chain before the round's randomness.
 
+\textbf{Earlier work from our institution.} FedAssess \cite{anusuya2024fedassess} analyses communication and security algorithms across federated learning frameworks and a mitigation of the label-flipping attack, the attack family that the behaviour monitor of this paper targets (experiment E1). Rajagopal et al.\ \cite{rajagopal2024blockchainfl} survey blockchain-integrated federated learning for IoT-based healthcare, and Renuka et al.\ \cite{renuka2024sustainable} present a privacy-preserving blockchain-based federated learning framework for smart healthcare, the same application area and ledger setting as our base platform. We know these three works from their titles and publication listings, we did not re-implement them, and we make no numerical comparison with them; Aegis-FL adds a behavioural layer, trust states and a committed audit policy on top of the secure-aggregation and ledger setting they share.
+
 \textbf{Adaptive privacy spending.} Kiani et al.\ \cite{kiani2025time} show that spending the privacy budget unevenly over rounds improves utility. Section~\ref{sec:adp} implements a simple schedule of this kind, with an exact accounting argument, and Section~\ref{sec:eval2} evaluates it; it is our own schedule, not their algorithm.
 
 \textbf{Other named systems.} A search for FLAURA located one paper under that name, an adaptive trust-evaluation and representation-based robust aggregation framework against poisoning in \textit{Scientific Reports} \cite{flaura2026}; the publisher and PubMed Central pages were not accessible to us, so we know it only from its title and search-result summary, we list no authors, and we neither describe its mechanism further nor compare with it. FedDefender \cite{gill2023feddefender} (neuron-activation differential testing against backdoors) is the paper at the arXiv identifier we first associated with ``Sentinel''; we found no paper called FedSentinel. For BPFLH and BRAFed we found no paper under those names (the nearest are BPFISH \cite{singh2022bpfish} and other blockchain-FL robustness papers we did not read). None of these systems has code that we could obtain and run, so \emph{no numerical comparison with any of them is made in this paper}; comparison with Palit and Lesaignoux et al.\ is likewise qualitative.
@@ -668,6 +670,15 @@ W. Gill, A. Anwar, and M. A. Gulzar, ``FedDefender: Backdoor attack defense in f
 
 \bibitem{singh2022bpfish}
 Singh and Pratap, ``BPFISH: Blockchain and privacy-preserving FL inspired smart healthcare,'' arXiv:2207.11654, 2022.
+\bibitem{anusuya2024fedassess}
+R. Anusuya and D. Karthika Renuka, ``FedAssess: Analysis for efficient communication and security algorithms over various federated learning frameworks and mitigation of label-flipping attack,'' \textit{Bull.\ Pol.\ Acad.\ Sci.\ Tech.\ Sci.}, 2024, doi:10.24425/bpasts.2024.148944.
+
+\bibitem{rajagopal2024blockchainfl}
+S. M. Rajagopal, M. Supriya, and R. Buyya, ``Blockchain integrated federated learning in edge/fog/cloud systems for IoT-based healthcare applications: A survey,'' in \textit{Federated Learning}, 2024, pp. 237--269.
+
+\bibitem{renuka2024sustainable}
+D. Karthika Renuka, R. Anusuya, and L. Ashok Kumar, ``Sustainable development for smart healthcare using privacy-preserving blockchain-based FL framework,'' in \textit{Blockchain and IoT based Smart Healthcare Systems}, Bentham Science Publishers, 2024, doi:10.2174/9789815196290124010017.
+
 \end{thebibliography}
 
 

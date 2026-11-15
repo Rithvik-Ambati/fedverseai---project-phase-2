@@ -35,6 +35,15 @@ W. Gill, A. Anwar, and M. A. Gulzar, ``FedDefender: Backdoor attack defense in f
 
 \bibitem{singh2022bpfish}
 Singh and Pratap, ``BPFISH: Blockchain and privacy-preserving FL inspired smart healthcare,'' arXiv:2207.11654, 2022.
+\bibitem{anusuya2024fedassess}
+R. Anusuya and D. Karthika Renuka, ``FedAssess: Analysis for efficient communication and security algorithms over various federated learning frameworks and mitigation of label-flipping attack,'' \textit{Bull.\ Pol.\ Acad.\ Sci.\ Tech.\ Sci.}, 2024, doi:10.24425/bpasts.2024.148944.
+
+\bibitem{rajagopal2024blockchainfl}
+S. M. Rajagopal, M. Supriya, and R. Buyya, ``Blockchain integrated federated learning in edge/fog/cloud systems for IoT-based healthcare applications: A survey,'' in \textit{Federated Learning}, 2024, pp. 237--269.
+
+\bibitem{renuka2024sustainable}
+D. Karthika Renuka, R. Anusuya, and L. Ashok Kumar, ``Sustainable development for smart healthcare using privacy-preserving blockchain-based FL framework,'' in \textit{Blockchain and IoT based Smart Healthcare Systems}, Bentham Science Publishers, 2024, doi:10.2174/9789815196290124010017.
+
 \end{thebibliography}
 
 
