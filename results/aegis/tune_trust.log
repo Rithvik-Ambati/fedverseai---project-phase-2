@@ -1,0 +1,2 @@
+  -> D:\rithvik_new\project phase2 project\results\aegis\tuning_trust_grid.csv
+chosen trust {'th_unc': 0.25, 'th_sus': 0.5, 'm_sus': 1, 'score': {'J': 0.5991758241758243, 'tpr': 0.6333333333333333, 'tpr_within3': 0.5833333333333334, 'fpr': 0.004578754578754579}}

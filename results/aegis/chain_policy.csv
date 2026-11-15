@@ -1,0 +1,17 @@
+backend,method,calls,gas_total,gas_per_call,gas_per_round
+evm,setPolicyBounds,1,35218,35218,4402
+evm,commitPolicy,8,5667544,708443,708443
+evm,recordRisk,64,2783648,43494,347956
+evm,allocateAudit,8,1000374,125047,125047
+evm,reportVerification,1,54908,54908,6864
+evm,verifyPolicy,8,1083540,135442,135442
+evm,TOTAL base platform (no policy),311,34063798,,4257975
+evm,TOTAL with policy contract,392,43795984,,5474498
+besu,setPolicyBounds,1,35218,35218,4402
+besu,commitPolicy,8,5667544,708443,708443
+besu,recordRisk,64,2783648,43494,347956
+besu,allocateAudit,8,1000374,125047,125047
+besu,reportVerification,1,54908,54908,6864
+besu,verifyPolicy,8,1083540,135442,135442
+besu,TOTAL base platform (no policy),311,34063798,,4257975
+besu,TOTAL with policy contract,392,43795984,,5474498

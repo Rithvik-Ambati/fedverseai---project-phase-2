@@ -1,0 +1,8 @@
+{
+  "contract_deployed_bytes": 23137,
+  "contract_limit_bytes": 24576,
+  "eps_nominal_plan": 8.39625801648616,
+  "eps_max_honest_run": 8.39625801648616,
+  "eps_max_attacker_banned_run": 8.750111996600335,
+  "attacker_banned_in_that_run": true
+}

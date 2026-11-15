@@ -1,0 +1,16 @@
+  1/66 runs  2/66 runs  3/66 runs  4/66 runs  5/66 runs  6/66 runs  7/66 runs  8/66 runs  9/66 runs  10/66 runs  11/66 runs  12/66 runs  13/66 runs  14/66 runs  15/66 runs  16/66 runs  17/66 runs  18/66 runs  19/66 runs  20/66 runs  21/66 runs  22/66 runs  23/66 runs  24/66 runs  25/66 runs  26/66 runs  27/66 runs  28/66 runs  29/66 runs  30/66 runs  31/66 runs  32/66 runs  33/66 runs  34/66 runs  35/66 runs  36/66 runs  37/66 runs  38/66 runs  39/66 runs  40/66 runs  41/66 runs  42/66 runs  43/66 runs  44/66 runs  45/66 runs  46/66 runs  47/66 runs  48/66 runs  49/66 runs  50/66 runs  51/66 runs  52/66 runs  53/66 runs  54/66 runs  55/66 runs  56/66 runs  57/66 runs  58/66 runs  59/66 runs  60/66 runs  61/66 runs  62/66 runs  63/66 runs  64/66 runs  65/66 runs  66/66 runs
+  -> D:\rithvik_new\project phase2 project\results\aegis\semantic_calibration.csv
+ k_sem  benign_false_fail  attacker_hit
+     2           0.041972      0.589888
+     3           0.020452      0.447566
+     4           0.007784      0.344569
+     5           0.004274      0.213483
+     6           0.001374      0.153558
+     8           0.000153      0.089888
+    10           0.000000      0.046816
+V1_temporal {'J': 0.611, 'tpr': 0.767, 'tpr_within3': 0.733, 'fpr': 0.07} bias 6.0 {'T': 1.0}
+V2_hetero {'J': 0.624, 'tpr': 0.733, 'tpr_within3': 0.717, 'fpr': 0.051} bias 6.0 {'H': 1.0}
+V3_semantic {'J': 0.655, 'tpr': 0.783, 'tpr_within3': 0.75, 'fpr': 0.056} bias 6.0 {'H': 1.0, 'X': 0.5}
+V4_coord {'J': 0.637, 'tpr': 0.75, 'tpr_within3': 0.7, 'fpr': 0.044} bias 4.0 {'H': 0.5, 'X': 0.5}
+NOHIST {'J': 0.221, 'tpr': 0.883, 'tpr_within3': 0.817, 'fpr': 0.315} bias 4.0 {'X': 1.0}
+  -> D:\rithvik_new\project phase2 project\results\aegis\tuning_grid.csv

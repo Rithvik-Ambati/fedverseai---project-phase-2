@@ -1,0 +1,6 @@
+C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\deepeval\evaluate\execute\loop.py:815: SyntaxWarning: 'return' in a 'finally' block
+  return
+........................................................................ [ 72%]
+............................                                             [100%]Running teardown with pytest sessionfinish...
+
+100 passed in 254.67s (0:04:14)

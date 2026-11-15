@@ -1,0 +1,36 @@
+
+% =====================================================================
+\section{Contract Extension}\label{sec:contract}
+% ADDITION: new functions appended to PrivacyLedger.sol; no existing line was changed (git diff: insertions only).
+We appended a policy section to the existing contract; existing functions are untouched. It adds (all restricted to the auditor unless noted):
+\begin{itemize}
+  \item \texttt{setPolicyBounds} (owner): probability bounds $[p_{\min},p_{\max}]$ in parts per million, the expected-audit budget, and the number of strikes needed for a ban;
+  \item \texttt{recordRisk}: risk and confidence in basis points and the trust state (0/1/2) of a hospital; \texttt{quarantineHospital}; \texttt{restoreHospital}, which reverts unless a verification passed in the same round;
+  \item \texttt{commitPolicy}: stores the per-hospital probabilities of round $r$, allowed only after \texttt{beginRound} and \textbf{before the beacon exists}, once per round. The contract reads the trust states from its own storage, computes the maximum $\eps$ over hospitals with the existing accountant, and stores the policy record $P=H(r,\text{clients},\text{ppm},\text{states},\eps,\text{model hash})$;
+  \item \texttt{allocateAudit}: the audit draw with exactly the committed probabilities, using the same beacon and Merkle seed as the original \texttt{selectAudits};
+  \item \texttt{reportVerification}: a pass records the round; a failure is a strike and the strike that reaches the limit uses the \emph{same} reputation and slashing path as \texttt{reportAudit};
+  \item \texttt{chargeBehaviour}: charges $1/(2z^2)$ for noised behaviour summaries to the \emph{same} accumulator as training noise and reverts if the hospital's budget would be exceeded;
+  \item \texttt{verifyPolicy} (anyone): checks that the policy was committed, every non-quarantined probability lies in $[p_{\min},p_{\max}]$, every quarantined hospital has probability exactly one, the summed probability is within the budget, and no hospital exceeds its privacy budget.
+\end{itemize}
+The deployed contract is @@F("contract_deployed_bytes")@@ bytes of the @@F("contract_limit_bytes")@@-byte limit. The extension is tested by eight contract tests (bounds, ordering before the beacon, a second commit, quarantine without probability one, restore without verification, strikes, privacy-budget charge) and by a full run in which \texttt{verifyPolicy} returns true in every round.
+
+\textbf{What this proves, and what it does not.} The contract proves that the \emph{controller followed its constraints}: committed before the randomness, inside the bounds, within the budget, quarantined hospitals verified with certainty, privacy budget respected. It does \textbf{not} prove that the \emph{risk assessment was correct}; the risk values are the auditor's claims. A wrong or biased auditor can stay within all constraints and still direct audits badly.
+
+\textbf{Measured cost.} On the local Hardhat chain a policy commit costs @@V("chain_policy","gas_per_call",fmt=",.0f",backend="evm",method="commitPolicy")@@ gas per round (it computes $\eps$ for every hospital with the on-chain accountant), the audit allocation @@V("chain_policy","gas_per_call",fmt=",.0f",backend="evm",method="allocateAudit")@@, \texttt{verifyPolicy} @@V("chain_policy","gas_per_call",fmt=",.0f",backend="evm",method="verifyPolicy")@@, and a risk record @@V("chain_policy","gas_per_call",fmt=",.0f",backend="evm",method="recordRisk")@@ per hospital per round (Table~\ref{tab:e8chain}).
+
+% =====================================================================
+\section{Security and Privacy Analysis}\label{sec:security}
+% ADDITION
+\textbf{Server view.} The aggregation server receives exactly what it received in the base platform; summaries go to the auditor (A1). No Aegis decision changes any hospital's declared noise: every hospital declares the identical $\sigma$ in every round, and the test suite asserts this for flagged and banned hospitals.
+
+\textbf{Privacy cost of exclusion.} Because noise is distributed, excluding or banning a hospital leaves the others with less aggregate noise, and the existing accountant charges them slightly more $\eps$ in the affected rounds. In a measured run (z=1.5, 6 rounds, 8 hospitals, one banned) the highest $\eps$ among the remaining hospitals was @@F("eps_max_attacker_banned_run",".2f")@@ against @@F("eps_nominal_plan",".2f")@@ for the nominal plan. This is a property of the original accountant, and it is bounded: the test asserts that $\eps$ never exceeds the value computed as if every round ran without the attacker.
+
+\textbf{Behaviour channel.} The summaries (and especially the sketch) reveal functions of the clipped, noise-free update to the auditor. This is a real leak relative to A1 and is \emph{not} covered by the DP accountant by default. Experiment E9 adds Gaussian noise to the normalised summary and charges it through a separate accountant (and, on chain, through \texttt{chargeBehaviour}); we report what that does to detection. We do not claim private sketches or MPC; none is built.
+
+\textbf{What a bound proves.} The zero-knowledge norm proof (base platform) proves $\lVert u\rVert\le C$. A label-flipped update with norm at most $C$ satisfies it. Aegis-FL does not replace that proof; it adds a behavioural signal and a verification path that the proof cannot give. Neither is a universal detector: an attacker whose behaviour is statistically indistinguishable from an honest hospital's, on every feature we compute, is undetectable by this design.
+
+\textbf{Adaptive attackers.} The \textit{dyn} and \textit{full} mimics (Section~\ref{sec:threat}) are white-box with respect to \emph{our feature definitions and thresholds' structure}, but cannot see other hospitals' updates; a mimic that could would be stronger. We report the measured outcome in E1/E6, not a proof.
+
+\textbf{Misreporting.} A hospital may forge its summary (A2). The audit recomputes and compares, so the forger is caught with the audit probability; E10 measures this. Between audits a forged summary is accepted.
+
+\textbf{Auditor trust.} The contract bounds what the auditor may do, not what it may \emph{judge}. A malicious auditor could assign low risk to a colluding hospital and high risk to an honest one while staying within bounds. Decentralising the auditor is out of scope.

@@ -273,5 +273,7 @@
       "tpr_within3": 0.5833333333333334,
       "fpr": 0.004578754578754579
     }
-  }
+  },
+  "k_sem": 4.0,
+  "k_sem_rule": "smallest k_sem with benign false-fail rate <= 1% on the tuning seeds (semantic_calibration.csv)"
 }

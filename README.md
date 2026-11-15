@@ -436,6 +436,42 @@ The full statement is in **[docs/SECURITY.md](docs/SECURITY.md)**: parties, assu
 
 ---
 
+## Aegis-FL: how to reproduce
+
+Aegis-FL is an independent extension (package `aegis/`, experiments in `experiments/aegis/`, contract functions appended to `chain/contracts/PrivacyLedger.sol`). Nothing in `fedsec/` was edited. Full claim-by-claim status, including what did **not** work and what was not built, is in `results/aegis/HEADLINES.md`.
+
+Seeds: **tuning seeds 100-105**, **test seeds 0-19** (disjoint). All commands run from the repository root with the project's virtual environment active.
+
+```bash
+python -m pytest -q
+```
+
+```bash
+cd experiments/aegis && python tune.py && python tune_trust.py
+```
+
+```bash
+cd experiments/aegis && python baseline_repro.py
+```
+
+```bash
+cd experiments/aegis && python run.py e1 e2 e3 e4 e5 e6 e7 e8 e9 e10
+```
+
+`run.py` takes any subset of `e1 ... e10` and `--quick` for a smoke run. Raw results are written to `results/aegis/*.csv`.
+
+```bash
+cd experiments/aegis && python facts.py && python chain_policy.py evm besu
+```
+
+`chain_policy.py` needs the Hardhat dependencies in `chain/` (and the Besu distribution for `besu`); it skips a backend that is unavailable.
+
+```bash
+python report/build_aegis_tables.py && python report/make_aegis_figures.py && python report/render_paper.py && python report/check_paper.py
+```
+
+This regenerates `paper/tables/`, figures F27-F35 (`report_assets/figures/`, `paper/figures/`) and `paper/aegis_fl_paper.tex`; every number in the paper is read from `results/aegis/`. Compile the paper with a LaTeX engine (`pdflatex` twice, or upload `paper/` to Overleaf); a compiled PDF is not included because no LaTeX engine was available when it was prepared.
+
 ## Credits
 
 **Project Phase 2, CSE498, Amrita School of Computing, Amrita Vishwa Vidyapeetham, Bengaluru.**
