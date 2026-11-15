@@ -76,6 +76,12 @@ def P(name, metric, a, b, key="system", **f):
     return "<0.001" if p < 0.001 else f"{p:.3f}"
 
 
+def PQ(*a, **k):
+    """paired p-value rendered as math: $p<0.001$ or $p=0.184$"""
+    x = P(*a, **k)
+    return f"${'p' + x if x.startswith('<') else 'p=' + x}$"
+
+
 def J(*path):
     d = json.load(open(os.path.join(R, "chosen_weights.json")))
     if path and path[0] == "2":
@@ -117,7 +123,8 @@ def render():
     items = [b for b in re.split(r"(?=\\bibitem\{)", bib) if b.strip()]
     bib = "".join(b for b in items if re.match(r"\\bibitem\{([^}]*)\}", b).group(1) in cited)
     src = src.replace("@@BIBLIO@@", bib)
-    env = dict(V=V, PM=PM, N=N, CNT=CNT, SUB=SUB, P=P, J=J, F=F)
+    src = _conditional(src)
+    env = dict(V=V, PM=PM, N=N, CNT=CNT, SUB=SUB, P=P, PQ=PQ, J=J, F=F)
 
     def sub(m):
         return str(eval(m.group(1), {"__builtins__": {}}, env))

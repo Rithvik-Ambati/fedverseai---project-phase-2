@@ -115,7 +115,7 @@ def t_e13():
     df = load("e13_noise_partial_info")
     if df is None:
         return
-    spec = {"ban": ("det_ban", 2), "flag": ("det_flag", 2), "F1": ("f1", 2), "FP flag": ("fp_flag_rate", 3), "beh. $\\varepsilon$": ("eps_max", 2)}
+    spec = {"ban": ("det_ban", 2), "flag": ("det_flag", 2), "F1": ("f1", 2), "FP flag": ("fp_flag_rate", 3), "acc": ("acc", 3)}
     tex(grouped(df, ["scenario", "system"], spec), "t2_e13", "E13: robustness of detection to noisy and partial behavioural information "
         "(seeds 0--9). Noise is Gaussian on each clipped summary coordinate; quantisation reduces each feature to the given bits.",
         "tab:e13", "llrrrrrr")

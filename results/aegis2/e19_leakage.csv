@@ -1,0 +1,6 @@
+channel,r2_test,n_test
+no information (constant predictor),0.0,1097
+features + sketch (Phase-1 channel),-0.21608261065585377,1097
+features only,-0.02876069200120379,1097
+sketch only,-0.18642277756256131,1097
+MPC output (one score per hospital),-0.009281401914754905,1097

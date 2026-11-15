@@ -1,0 +1,1199 @@
+% =====================================================================
+%  CONFERENCE PAPER (IEEE two-column format, IEEEtran)
+%  A Secure Federated Intelligence Platform
+%
+%  COMPILE : Overleaf -> upload this file as main.tex. IEEEtran is built in.
+%            Any compiler works (pdfLaTeX is the default). Run twice.
+%  IMAGES  : upload the PNGs F01_... F26_... next to this file (root, or a
+%            folder called "figures"/"images"). A missing image shows a grey
+%            box instead of a compile error.
+%
+%  Every number, table value and claim below comes from the project report.
+%  Blocks marked  %%% ADDITION  are new material that is NOT in the report.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125em X}}
+
+\graphicspath{{./}{figures/}{images/}}
+\setlist{leftmargin=*,itemsep=1pt,topsep=2pt,parsep=0pt}
+
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Com}{\mathrm{Com}}
+
+% Safe figure inclusion: tries ., figures/ and images/ ; grey box if missing
+\newcommand{\figimg}[2]{%
+  \IfFileExists{#1.png}{\includegraphics[width=#2]{#1.png}}{%
+  \IfFileExists{figures/#1.png}{\includegraphics[width=#2]{figures/#1.png}}{%
+  \IfFileExists{images/#1.png}{\includegraphics[width=#2]{images/#1.png}}{%
+  \fbox{\parbox[c][1.2in][c]{0.8\linewidth}{\centering\itshape Missing image: \detokenize{#1}.png}}}}}}
+
+\begin{document}
+
+\title{A Secure Federated Intelligence Platform: Federated Learning with Secure Aggregation, Differential Privacy and Blockchain-Based Verification}
+
+\author{\IEEEauthorblockN{Kangati Shashidhar Reddy}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{Amrita School of Computing, Bengaluru}\\
+Amrita Vishwa Vidyapeetham, India \\
+BL.EN.U4CSE23129}
+\and
+\IEEEauthorblockN{Sai Rithvik Ambati}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{Amrita School of Computing, Bengaluru}\\
+Amrita Vishwa Vidyapeetham, India \\
+BL.EN.U4CSE23151}
+\and
+\IEEEauthorblockN{Taduri Abhichakra}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{Amrita School of Computing, Bengaluru}\\
+Amrita Vishwa Vidyapeetham, India \\
+BL.EN.U4CSE23157}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Hospitals hold sensitive patient records that cannot be pooled, yet a model trained across several hospitals is better than one trained at any single hospital. Federated learning lets hospitals train together without sharing records, but on its own it still lets the server read every hospital's update, lets the trained model leak who was in the training data, and leaves no checkable record of what happened. This paper builds and evaluates a federated learning platform that closes these gaps together. Hospitals add differential-privacy noise that is split across them and hidden by secure aggregation, so the server only learns the sum. A Solidity smart contract, run on a local Ethereum-style chain and on a four-validator Byzantine-fault-tolerant network, keeps each hospital's privacy budget, checks that the published aggregate is exactly the sum of what hospitals committed to, selects audits from unpredictable randomness, and slashes cheaters. A zero-knowledge proof lets every hospital show that its update is within the size bound without revealing it. On four real hospital datasets (920 patients) the system reaches 0.77 accuracy at a privacy budget of 8 against 0.67 for local noise and 0.82 without privacy; a membership-inference attack falls from an AUC of 0.66 to chance; and a poisoning attacker that drops accuracy to 0.34 is stopped (0.79). We also report negative results: robust aggregators such as Krum match our accuracy under attack but see every update, and differential privacy is costly on a larger model with only four hospitals. Finally, we compare our simulated ledger against the real contract on a single node and on a four-validator network, to show what a fast simulation can and cannot tell you about a blockchain-backed system. The whole system is covered by 66 automated tests.
+\end{abstract}
+
+\begin{IEEEkeywords}
+federated learning, secure aggregation, differential privacy, smart contract, blockchain, zero-knowledge proof, Byzantine fault tolerance, healthcare
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+\subsection{Background}
+Hospitals, banks and telecom companies all sit on large amounts of personal data. Take a heart-disease model: one trained on patients from a single hospital will be worse than the same model trained on patients from several hospitals, because each hospital only ever sees its own patients. The obvious fix is to put all the records in one place, but that is ruled out by the situation itself. Privacy law, rivalry between organisations and legal requirements all stop hospitals from handing their records to a central party.
+
+Federated learning (FL) was introduced to get around this \cite{mcmahan2017}. The raw data never leaves the hospital. Each hospital trains the shared model on its own data for a few iterations and sends back only a model update; the server averages the updates and produces the next version of the global model. This algorithm, FedAvg, gets close to centralised accuracy in far fewer communication rounds than distributed SGD \cite{mcmahan2017}. When the participants are a handful of organisations, such as hospitals, the setting is called \emph{cross-silo} FL.
+
+\subsection{Problem Statement}
+Plain federated learning protects raw records, but that alone does not make a system safe. Reading the literature, we kept running into three gaps, and this project is built around them.
+\begin{enumerate}
+  \item \textbf{The server can see every hospital's update.} A curious server can study each update and even invert it to rebuild training examples \cite{manzoor2024}.
+  \item \textbf{The trained model leaks.} Even the averaged model can reveal whether a particular patient record was used for training, an attack known as membership inference \cite{carlini2022,bai2024}.
+  \item \textbf{Nobody can verify training or catch cheaters.} A malicious hospital can poison the model \cite{xie2024,manzoor2024}, a malicious server can quietly drop a participant or tamper with the output, and nothing records which model version came out of which round.
+\end{enumerate}
+The problem we set out to solve is therefore to \emph{build and implement a federated learning platform in which several participants can train one model together without exposing their data, without leaking any individual contribution, and with a verifiable, tamper-proof log of every round, and then to measure the cost and benefit of each protection.}
+
+\subsection{Motivation}
+Most existing work fixes one of the three gaps and leaves the other two open. Secure aggregation hides updates from the server \cite{bonawitz2017} but does nothing about membership leakage. Differential privacy limits that leakage \cite{abadi2016} but still trusts the server to add things up honestly. Blockchain-based FL gives a tamper-evident log \cite{chhetri2023} but, in the systems we read, is rarely combined with both secure aggregation and differential privacy. The 2023--2024 literature improves each of these on its own. We could not find a single system that puts secure aggregation, differential privacy and blockchain verification together in a pipeline small enough to build, test and measure end to end, and that is why we chose this project.
+
+There is a second, more practical reason. A privacy guarantee is only as good as its enforcement. If each hospital keeps its own privacy accounting, a hospital can quietly spend more of its budget than it declared. We wanted the budget to be recorded and enforced by something no single party controls, and a smart contract on a blockchain does exactly that.
+
+\subsection{Contributions}
+Contributions 3--5 below have, to the best of our knowledge, not been combined in any of the papers we reviewed.
+\begin{enumerate}
+  \item A complete FL pipeline that combines secure aggregation with dropout recovery, distributed differential privacy, Pedersen commitments and a Solidity smart contract.
+  \item An \emph{on-chain privacy-budget accountant}: the contract computes each hospital's $\eps$ from its declared noise in fixed-point arithmetic and rejects the hospital if it would exceed its budget.
+  \item \emph{Verifiable noise}: each hospital commits to a noise seed before the public random beacon appears, so an auditor can regenerate the hospital's noise from scratch.
+  \item A \emph{zero-knowledge proof of a bounded update norm}, built from Sigma protocols and a range proof, so that each hospital proves every round that its update is within the clip bound without revealing it and without needing an auditor.
+  \item \emph{On-chain aggregation verification}: the contract checks that the aggregate equals the sum of the committed updates using 1024-bit modular arithmetic built on the EVM's modular-exponentiation precompile.
+  \item Further defences: a validation gate with rollback, a blame phase that identifies forgery or cheating, and a stake-and-slash incentive layer.
+  \item Four deployments of the same protocol: a fast simulated ledger, a real contract on a local EVM chain, a real four-validator QBFT network, and a distributed setup in which the server and hospitals run as separate processes.
+  \item A detailed evaluation that includes negative results, backed by 66 automated tests.
+  %%% ADDITION (new section VII)
+  \item A head-to-head comparison of the simulated ledger and the two real chains, covering latency, gas, privacy accounting and what each backend can and cannot reveal.
+\end{enumerate}
+
+\subsection{Scope and Limitations}
+We work in the cross-silo setting with a small number of hospitals. Our main model is logistic regression on tabular clinical data, because it behaves best under client-level differential privacy; we also test a small neural network on a second dataset. The cryptographic parameters are demo-sized (a 1024-bit group) so that experiments finish in reasonable time. The multi-node blockchain and the distributed processes all run on one laptop, so they demonstrate the protocols and the fault tolerance but not wide-area network behaviour. Section~\ref{sec:limits} and Section~\ref{sec:conclusion} list what we did not do, including a trusted-hardware (TEE) audit and a zero-knowledge proof of noise generation.
+
+\subsection{Organisation of the Paper}
+Section~II reviews related work and the research gap. Section~III covers the requirements, threat model and datasets. Section~IV describes the design: the round protocol, the cryptographic building blocks and the smart contract. Section~V covers deployment, implementation and the challenges we hit. Section~VI presents the results. Section~VII compares the simulated ledger with the real blockchains. Section~VIII discusses limitations, and Section~IX concludes.
+
+% =====================================================================
+\section{Related Work}
+
+\subsection{Federated Learning}
+McMahan et al.\ introduced FedAvg, where clients train locally and a server averages the model weights, and showed that it reaches near-centralised accuracy in far fewer rounds than synchronised SGD \cite{mcmahan2017}. FedAvg assumes the server is trusted and the network cannot be observed, so it offers no protection if the aggregator is curious or compromised. Surveys list privacy, robustness against malicious participants and data heterogeneity as the main open problems \cite{manzoor2024}. FL is called horizontal when every participant records the same features for different people, which is our case: all hospitals record the same clinical features for different patients. Frameworks such as Flower and benchmark collections such as FLamby exist for experimentation, but we wrote our own small FL loop so that every message of the protocol could be controlled and measured.
+
+\subsection{Privacy Threats in Federated Learning}
+Two kinds of leakage matter here. The first is leakage from updates: a client's training examples can be reconstructed from the gradient it shares, which is why a curious server must not see individual updates \cite{manzoor2024}. The second is leakage from the model. In a membership-inference attack, the attacker is given a record and access to the model and has to decide whether the record was in the training set. The first attacks trained shadow models; later work showed that a simple loss threshold already works and tied the attack to overfitting, and Carlini et al.\ argued that attacks should be judged by their true-positive rate at very low false-positive rates \cite{carlini2022}. Bai et al.\ survey attacks and defences in FL \cite{bai2024}. We use the loss-threshold attack and report both AUC and low-FPR behaviour.
+
+\subsection{Secure Aggregation}
+Bonawitz et al.\ designed a protocol in which every pair of clients agrees on a random mask using Diffie--Hellman key agreement \cite{bonawitz2017}. Each client adds its masks to its update; the masks of a pair cancel when all updates are summed, so the server learns only the sum. To survive dropouts, clients secret-share their keys with Shamir's scheme, and a second ``self mask'' stops the server from unmasking a client it wrongly claims has dropped. Our implementation follows this design. The protocol protects individual updates, but by itself gives no defence against a hospital that sends a poisoned update, because the server cannot look at individual updates to check them. RoFL and PINE tackle this tension with proofs about masked or secret-shared updates \cite{burkhalter2021,rothblum2023}.
+
+\subsection{Differential Privacy in FL}
+Differential privacy (DP) gives a formal guarantee that the output of a computation changes only slightly when any one individual's data is added or removed \cite{abadi2016,mironov2017}. Abadi et al.\ presented DP-SGD, which clips gradients and adds calibrated Gaussian noise at every step \cite{abadi2016}. Mironov defined R\'enyi DP (RDP), which composes by simple addition \cite{mironov2017}, and Balle et al.\ gave the conversion from RDP to $(\eps,\delta)$-DP \cite{balle2020}; we use both. Kairouz et al.\ showed that when each user adds a small share of the noise and the sum is aggregated securely, the total already carries all the noise needed for DP \cite{kairouz2021dp}. This ``distributed DP'' idea underlies the privacy side of our system. DP-SGD is available in libraries such as Opacus, but we built our own client-level accountant because the accounting has to run inside the smart contract.
+
+\subsection{Blockchain in FL}
+Several papers combine FL with a blockchain in different ways. A comparison of privacy mechanisms in blockchain-based FL frameworks finds that DP, secure aggregation and verifiable logging together have not been benchmarked as a combination \cite{chhetri2023}. Kalapaaking et al.\ apply secure aggregation inside a trusted execution environment with a blockchain log in an IoT setting, but they need special hardware and offer no DP \cite{kalapaaking2023}. Kasyap and Tripathy build Byzantine-robust and private FL on a permissioned blockchain \cite{kasyap2023}. Jin et al.\ reduce the cost of on-chain update verification in edge computing \cite{jin2023}. Guduri et al.\ apply blockchain-secured FL to electronic health records, close to our application, but have no privacy budget or secure-aggregation masks \cite{guduri2023}. De Chaudhury et al.\ propose local DP with incentives \cite{dechaudhury2024}, and Hussain et al.\ propose a DP mechanism for a blockchain-FL pipeline in zero-trust IoT \cite{hussain2024}. Tran et al.\ use local DP for embedding aggregation in vertical FL with smart contracts \cite{tran2024}. Yang et al.\ used a smart contract to check privacy-budget use, but for data sharing rather than training \cite{yang2018}.
+
+On the blockchain side, Byzantine-fault-tolerant consensus lets a replicated state machine tolerate $f$ faulty nodes out of $3f+1$, and QBFT, the consensus algorithm of Hyperledger Besu, belongs to this family. Smart contracts run on the Ethereum virtual machine (EVM), which is what we target.
+
+\subsection{Verifiable and Robust Aggregation}
+Verifiability means a client can check that the server added the updates correctly. VOSA gives verifiable and oblivious secure aggregation \cite{wang2023vosa}, but has no DP and no ledger. RoFL extends secure aggregation with zero-knowledge checks that a client's update stays within a norm bound, which makes poisoning detectable even when updates are hidden \cite{burkhalter2021}; PINE gives an efficient exact norm-bound check for secret-shared vectors \cite{rothblum2023}. Xing et al.\ detect Byzantine clients with a zero-knowledge model filter inside secret-sharing aggregation \cite{xing2024}. These systems are cryptographically heavy and, as published, are not combined with DP budgets or a ledger. Zero-knowledge range proofs are standard; Bulletproofs are a compact modern form, while we build a simpler proof from classical Sigma protocols, made non-interactive with the Fiat--Shamir heuristic, on Pedersen commitments \cite{pedersen1991}.
+
+Robust aggregation rules use statistics instead of cryptography. Krum picks the update closest to its neighbours \cite{blanchard2017}, and the coordinate-wise median and trimmed mean tolerate a fraction of arbitrary updates (reviewed in \cite{manzoor2024}). FedREDefense detects poisoned updates through reconstruction error \cite{xie2024}. All of these need to see individual updates, so they cannot be combined with secure aggregation. We implement Krum, Multi-Krum, median and trimmed mean as baselines to quantify that trade-off.
+
+\subsection{Comparison and Research Gap}
+Table~\ref{tab:related} compares representative papers with our system on the six properties we care about. The entries come from our reading of the papers' abstracts and conclusions, so ``No'' means the property is not described, not that it cannot be added.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison of representative related work with this project}
+\label{tab:related}
+\footnotesize
+\begin{tabular}{p{4.6cm}cccccc}
+\toprule
+\textbf{Work} & \textbf{Secure aggr.} & \textbf{DP} & \textbf{Blockchain} & \textbf{Budget enforced} & \textbf{Verifiable aggr.} & \textbf{Poisoning handled}\\
+\midrule
+FedAvg \cite{mcmahan2017}               & No  & No  & No  & No  & No  & No \\
+Secure aggregation \cite{bonawitz2017}  & Yes & No  & No  & No  & No  & No \\
+DP-SGD \cite{abadi2016}                 & No  & Yes & No  & No  & No  & No \\
+VOSA \cite{wang2023vosa}                & Yes & No  & No  & No  & Yes & No \\
+TEE + blockchain \cite{kalapaaking2023} & Yes & No  & Yes & No  & Partly & No \\
+Permissioned chain \cite{kasyap2023}    & Partly & No & Yes & No & No & Yes \\
+Local DP + chain \cite{dechaudhury2024} & No  & Yes (local) & Yes & No & No & No \\
+DP + chain \cite{hussain2024}           & No  & Yes & Yes & No  & No  & No \\
+RoFL \cite{burkhalter2021}              & Yes & No  & No  & No  & Yes (norms) & Yes \\
+Budget contract \cite{yang2018}         & No  & Yes & Yes & Yes & No  & No \\
+\midrule
+\textbf{This project}                   & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Taken together, these papers leave five gaps that shaped our design.
+\begin{enumerate}
+  \item \textbf{Trust in the server.} Secure aggregation removes the need for it during update collection, but the surveyed papers do not combine it with DP and a tamper-resistant record in one pipeline.
+  \item \textbf{Inference leakage.} DP reduces it, but DP-only pipelines still trust the server and have no audit trail.
+  \item \textbf{Integrity.} Blockchain FL provides the audit trail, but almost all designs either leak updates or lack DP guarantees.
+  \item \textbf{Poisoning hidden by secure aggregation.} The server cannot inspect updates one by one, so poisoning needs proofs, which are costly and usually not combined with DP budgets or a tamper-resistant ledger.
+  \item \textbf{Unenforced privacy budgets.} DP is normally accounted by each client itself. Contracts that enforce a budget exist for data sharing \cite{yang2018}, but we found none for federated training.
+\end{enumerate}
+
+% =====================================================================
+\section{Requirements, Threat Model and Data}
+
+\subsection{Problem Analysis}
+The system lets $n$ hospitals train one model with a server coordinating them. Four questions drive the design. What can the server know? What can a hospital learn about the others? What can a malicious hospital or a malicious server do? And what must be logged so that misbehaviour can be found afterwards? The answers form the threat model and requirements below.
+
+\subsection{Actors and Threat Model}
+There are four kinds of actor.
+\begin{itemize}
+  \item \textbf{Hospitals} hold their own data and train locally. A minority may be malicious: they may poison the model, skip the DP noise they agreed to add, send fake data or under-report their privacy cost.
+  \item \textbf{The server} performs aggregation and publishes results. It is untrusted. For privacy we assume it is honest-but-curious (it reads everything it receives); for integrity it may be malicious (it can drop a hospital, alter the aggregate or forge results).
+  \item \textbf{The auditor} receives openings during audits and publishes results. We assume it does not leak what it learns and does not collude with the server; with zero-knowledge proofs it is no longer needed for the norm check.
+  \item \textbf{The blockchain} hosts the contract. We assume it works correctly: a single local node is trusted, while the four-validator network tolerates one faulty validator.
+\end{itemize}
+The attacks we consider are: reading updates, membership inference, large-norm poisoning, a poisoner that behaves in some rounds (a ``sleeper''), label flipping, forged masked input, reversing or swapping the aggregate, the server dropping a hospital, a hospital skipping its noise, under-reporting noise to spend less budget, overspending the budget, rewriting the ledger and swapping a stored model.
+
+\subsection{Requirements}
+Functional requirements, in brief: (FR1) train a shared model without sharing raw records; (FR2) hide each update from the server and recover from dropouts; (FR3) add DP noise, split across hospitals, and account the budget $(\eps,\delta)$; (FR4) enforce a per-hospital budget and refuse hospitals that would exceed it; (FR5) let every hospital commit to its update and let anyone verify that the aggregate equals the sum of the commitments; (FR6) select audits from randomness no single party controls and check that noise is present; (FR7) prove, without revealing the update, that it stays within the clip norm; (FR8) detect and ban hospitals that poison, forge or skip noise, and identify a cheating server; (FR9) keep a tamper-evident record of commitments, audits, budgets and model hashes; (FR10) run on a simulated ledger, a real contract on one node, a four-validator BFT network, and as separate processes; (FR11) provide an attack suite and a dashboard.
+
+Non-functional requirements: secure aggregation must give exactly the sum (to fixed-point precision), with and without dropouts; the same configuration must give the same result in simulation, with experiments reporting mean and standard deviation over seeds; a round with 8 hospitals should take seconds in simulation, and the extra cost of every layer on the real chain must be measured; every claimed protection must be exercised by an automated test and an attack experiment; the system must run on a normal CPU-only laptop with free software; and limits and negative results must be reported, not hidden.
+
+\subsection{Software and Hardware}
+The system uses Python 3.14 (FL system and experiments), PyTorch 2.14 CPU (local training), NumPy, pandas and scikit-learn, the \texttt{cryptography} package 50 (X25519, HKDF, AES-GCM), Solidity 0.8.24, Hardhat 2 on Node.js 24 (local EVM chain and compiler), web3.py 8.0, Hyperledger Besu 26.10 on Java 26 (four-validator QBFT network), Streamlit 1.56 (dashboard) and pytest 9.1 (66 automated tests). All experiments ran on a single Windows 11 laptop with an 8-thread CPU and about 12~GB of RAM, with no GPU. That is enough because the models are small. A real deployment would use one machine per hospital; we ran every role on one laptop and say so wherever it matters.
+
+\subsection{Datasets}
+Our main dataset is UCI Heart Disease, from the UCI Machine Learning Repository. It comes as four files from four hospitals: Cleveland, Hungary, Switzerland and VA Long Beach. Each file has 13 attributes, including age, sex, chest-pain type, resting blood pressure, cholesterol and maximum heart rate achieved, plus a label for the presence of heart disease. We treat each file as one hospital, which gives a naturally non-IID split: the hospitals differ in size, positive rate and missing values (Table~\ref{tab:dataset}). In every hospital 75\% of patients are used for training and 25\% for testing; the global test set is the union of the four test sets. Missing values are filled with the hospital's own median.
+
+\begin{table}[t]
+\centering
+\caption{UCI Heart Disease: the four hospital silos}
+\label{tab:dataset}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Hospital} & \textbf{Patients} & \textbf{Positive} & \textbf{Prevalence} & \textbf{Features}\\
+\midrule
+Cleveland   & 303 & 139 & 0.46 & 13\\
+Hungarian   & 294 & 106 & 0.36 & 13\\
+Switzerland & 123 & 115 & 0.93 & 13\\
+VA          & 200 & 149 & 0.75 & 13\\
+\midrule
+Total       & 920 & 509 &      & 13\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The large spread in prevalence (0.36 in Hungary, 0.93 in Switzerland) is exactly what makes this dataset a good test for federated learning. For simplicity we use the statistics of all hospitals' training data to standardise the features, which is not how it would be done in a real deployment without extra protocols.
+
+\subsection{Assumptions}
+We assume that in every round at least half of the hospitals take part, behave honestly and stay online until the end of the unmasking phase (the secure-aggregation threshold), and that at least as many hospitals add their noise as the privacy accounting assumes. We also assume that hospitals' chain keys cannot be stolen and that the client registry is honest. The cryptographic assumptions are the hardness of the discrete logarithm in the commitment group and the security of the primitives listed above.
+
+% =====================================================================
+\section{System Design}
+\label{sec:design}
+
+\subsection{High-Level Design}
+Fig.~\ref{fig:arch} shows the architecture, which has three groups of components. On the left, each hospital trains on its own patients, clips its update, adds its share of DP noise, commits to the result on the blockchain, proves that the update meets the norm bound, and masks it for secure aggregation. In the middle is the untrusted server, which only relays encrypted shares and sums masked vectors. On the right is the blockchain with its smart contract, which handles admission and budget accounting, generates unpredictable randomness, stores commitments, runs audits, verifies the aggregate, and applies stake and slashing.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F01_architecture}{\columnwidth}
+  \caption{System architecture}
+  \label{fig:arch}
+\end{figure}
+
+Three principles guide the design. First, \emph{nothing sensitive leaves a hospital in the clear}: the server sees only masked vectors, and the chain sees only commitments and hashes. Second, \emph{nothing the server says is believed without a check}: the aggregate is checked against the commitments, and the survivor list against the hospitals' own ``submitted'' marks. Third, \emph{every rule that must not be bent is enforced by the contract}, not by the code of one party.
+
+\subsection{The Round Protocol}
+One training round works as follows; Fig.~\ref{fig:swim} shows the message exchange between hospital, server and chain.
+\begin{enumerate}
+  \item \textbf{Admission.} The server opens round $r$ on the chain. For each hospital that wants to join, the contract recomputes the $\eps$ it would pay given its declared noise level, and filters out hospitals that are banned, unstaked or over budget.
+  \item \textbf{Training.} Each accepted hospital trains on the current global model and clips its update to L2 norm at most $C$.
+  \item \textbf{Intent and randomness.} Each hospital sends its declared noise level, the hash of its secret noise seed and the hash of a random nonce. The nonces are revealed afterwards, and the contract derives a public \emph{beacon} from them.
+  \item \textbf{Noise and commitment.} Each hospital samples noise from its seed and the beacon, adds it to the update, and commits to the result with a Pedersen commitment. The contract stores the Merkle root of all commitments.
+  \item \textbf{Proof and audit.} A hospital may publish a zero-knowledge proof that its update is bounded. The contract selects audits from the beacon and the Merkle root.
+  \item \textbf{Secure aggregation.} Hospitals exchange keys and encrypted shares through the server, send masked vectors and mark on the chain that they have submitted. The server asks survivors for the shares it needs to remove the masks and obtains the aggregate.
+  \item \textbf{Verification.} The product of the commitments is compared with the commitment to the aggregate, either by the contract itself or off-chain by anyone. The server's survivor list must equal the set of hospitals that marked themselves as submitted.
+  \item \textbf{Gate and recording.} If a validation set shows the new model is worse, the round is rolled back and an emergency audit starts. The contract records the model hash, charges the budgets and applies bans and slashing.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \figimg{F24_distributed_protocol}{\columnwidth}
+  \caption{One round as messages between the hospital, server and chain}
+  \label{fig:swim}
+\end{figure}
+
+\subsection{Cryptographic Building Blocks}
+
+\subsubsection{Secure Aggregation}
+We follow Bonawitz et al.\ \cite{bonawitz2017}. Each hospital $u$ creates an X25519 key pair and a self-mask seed $b_u$. Its private key and $b_u$ are shared with the other participants of the round using Shamir's scheme over the prime field $\mathbb{F}_{2^{521}-1}$, with threshold $t=\lfloor m/2\rfloor+1$ ($m$ is the number of participants). The masked vector of hospital $u$ is
+\begin{equation}
+y_u = x_u + \mathrm{PRG}(b_u) + \sum_{v>u}\mathrm{PRG}(s_{uv}) - \sum_{v<u}\mathrm{PRG}(s_{uv}) \pmod q,
+\end{equation}
+where $s_{uv}$ is the Diffie--Hellman secret between hospitals $u$ and $v$ and PRG is a pseudorandom generator based on SHAKE-256. Arithmetic is done modulo the prime order $q$ of the commitment group, so the pair masks cancel in the sum and the masked values stay compatible with the commitments. Values are encoded as fixed-point integers with precision $2^{20}$.
+
+After receiving the masked vectors the server announces the set of surviving hospitals. For every survivor $v$, at least $t$ hospitals reveal their shares of $b_v$ so the server can strip the self-mask. For every dropped hospital $u$, at least $t$ survivors reveal shares of $u$'s private key so the server can recompute and remove the pair masks that were left over. An honest hospital never reveals both kinds of share for the same peer, so a misbehaving server cannot unmask a surviving hospital by pretending it dropped. Shares travel end-to-end encrypted with AES-GCM, using a key derived with HKDF from the Diffie--Hellman secret of the two hospitals.
+
+\subsubsection{Differential Privacy and the Accountant}
+Each hospital clips its update $\Delta_u$ to norm $C$, and the round releases
+\begin{equation}
+X = \sum_{u}\Delta_u + \mathcal{N}(0, z^2C^2 I),
+\end{equation}
+a Gaussian mechanism with sensitivity $C$ when one hospital is added or removed. This is client-level DP: it protects a hospital's entire contribution. In \emph{distributed DP}, each of $h$ honest hospitals adds noise with standard deviation $\sigma = zC/\sqrt{h}$, so the sum carries noise $zC$ while each hospital adds only $1/\sqrt{h}$ of what it would add alone. In \emph{local DP}, each hospital adds $zC$ itself. The Gaussian mechanism satisfies $(\alpha,\alpha/(2z^2))$-RDP for any order $\alpha>1$ \cite{mironov2017}; RDP accumulates over rounds, and conversion to $(\eps,\delta)$ is
+\begin{multline}
+\eps = \min_{\alpha}\Bigl[\sum_{r}\frac{\alpha}{2z_r^2} + \log\Bigl(1-\frac{1}{\alpha}\Bigr)\\ - \frac{\log\delta+\log\alpha}{\alpha-1}\Bigr],
+\end{multline}
+the tight bound of Balle et al.\ \cite{balle2020}. We use $\delta=10^{-5}$ throughout. Since the sum over rounds is the only data-dependent part, anyone can recompute it from the public per-round noise multipliers, and this is what lets the smart contract do the accounting.
+
+\subsubsection{Pedersen Commitments and the Homomorphic Check}
+Commitments are Pedersen vector commitments \cite{pedersen1991} in a Schnorr group with a 1024-bit prime $p$ and 256-bit prime order $q$:
+\begin{equation}
+\Com(\mathbf{x};r) = g^{r}\prod_{i} h_i^{x_i} \pmod p,
+\end{equation}
+where the generators $g,h_i$ are hashed so that nobody knows any relation between them. The commitment hides $\mathbf{x}$ perfectly, binds the hospital to it computationally, and is additively homomorphic: $\Com(\mathbf{x}_1;r_1)\,\Com(\mathbf{x}_2;r_2)=\Com(\mathbf{x}_1+\mathbf{x}_2;r_1+r_2)$. Each hospital also sends its blinding factor $r_u$ through secure aggregation as an extra coordinate, so only $\sum_u r_u$ is ever revealed. Once the aggregate $X$ and the sum $R$ are published, anyone can verify
+\begin{equation}
+\prod_{u\in V} C_u \;\overset{?}{=}\; \Com\bigl(X;\,R\bigr),
+\end{equation}
+where $V$ is the set of survivors. If the check passes, $X$ really is the sum of the committed updates unless the discrete-logarithm problem is broken. This catches a server that drops, swaps or alters an update, and a hospital that commits to one update but sends another.
+
+\subsubsection{Verifiable Noise}
+How can we know a hospital really added the noise it claims? Trusted-hardware attestation was not available to us, so we used the following method. The hospital commits to the hash of a random seed \emph{before} the beacon exists. The noise is a deterministic function of the seed and the beacon, so the hospital cannot search for a seed with favourable noise. During an audit the hospital reveals the seed, and the auditor recomputes the exact noise and compares it with what was committed. We implemented two kinds of audit. In the \emph{seeded} audit the auditor recomputes the noiseless update and checks its norm, and therefore learns the update. In the \emph{zero-knowledge} audit the update commitment is the product of a commitment to the update and a commitment to the noise; the auditor only checks that the noise commitment matches the regenerated noise and learns nothing about the data. We also built an earlier \emph{statistical} audit based on a chi-square test of the norm, but it had no power for our 14-parameter model (Section~\ref{sec:audit}).
+
+\subsubsection{Zero-Knowledge Proof of a Bounded Norm}
+Poisoning is hardest to detect when updates are hidden, so we built a proof that lets each hospital show, without revealing it, that its clean update $c$ satisfies $\sum_i c_i^2 \le B$. Fig.~\ref{fig:zkflow} gives the five stages. First, the hospital commits to every component $c_i$ and, using a Sigma protocol, proves that a second commitment $Q_i$ hides $c_i^2$ for the same secret $c_i$. Second, the product of the $Q_i$ commits to $\sum c_i^2$. Third, the hospital commits to the slack $w = B-\sum c_i^2$ and proves with a bit decomposition that $0\le w <2^k$. Fourth, Schnorr OR-proofs show each bit is 0 or 1 and that the bits rebuild the slack commitment. Therefore $\sum c_i^2 = B-w\le B$. The proof is made non-interactive with the Fiat--Shamir heuristic and bound to the hospital and round so it cannot be reused. Anyone can verify it, so no auditor is needed. A hospital sending an oversized update cannot produce a valid proof; we checked that oversized vectors, tampered proofs, replayed proofs and proofs for other commitments are all rejected.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F21_zk_proof}{\columnwidth}
+  \caption{Zero-knowledge proof of a bounded update norm}
+  \label{fig:zkflow}
+\end{figure}
+
+\subsection{Smart Contract Design}
+The contract \texttt{PrivacyLedger} (about 520 lines of Solidity) is the part of the system that no single party controls. It has four roles: the \emph{owner}, who registers hospitals; the \emph{server}; the \emph{auditor}; and one \emph{account per hospital}. Every action is a signed transaction from that role's own account, and the contract rejects calls from the wrong role. Table~\ref{tab:contract} lists the main functions.
+
+\begin{table}[t]
+\centering
+\caption{Main functions of the smart contract}
+\label{tab:contract}
+\scriptsize
+\begin{tabular}{p{2.15cm}p{1.35cm}p{3.9cm}}
+\toprule
+\textbf{Function} & \textbf{Caller} & \textbf{What it does}\\
+\midrule
+\texttt{register}         & owner    & Registers a hospital with its privacy budget $\eps_{\max}$\\
+\texttt{beginRound}       & server   & Opens a round; admits or refuses each hospital by budget, ban and stake\\
+\texttt{postIntent}       & hospital & Declares noise level; commits to the noise seed and a nonce\\
+\texttt{revealNonce}, \texttt{closeReveals} & hospital, anyone & Reveals nonces and derives the public beacon\\
+\texttt{postCommitment}   & hospital & Posts the Pedersen commitment of the update\\
+\texttt{closeCommitments} & anyone   & Computes the Merkle root of the commitments\\
+\texttt{selectAudits}     & anyone   & Chooses audits from the beacon and the root\\
+\texttt{reportAudit}      & auditor  & Records an audit result; updates reputation, bans and slashes\\
+\texttt{markSubmitted}    & hospital & Marks that the masked vector was sent (with its hash)\\
+\texttt{verifyAggregate}  & server   & The contract checks $\prod C_u=\Com(X;R)$ itself\\
+\texttt{postAggregate}    & server   & Records the result; compares survivors with the submitted set; charges budgets\\
+\texttt{deposit}, \texttt{slashServer}, \texttt{distributeRewards}, \texttt{withdraw} & various & Stake, bond, slashing and rewards\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{On-Chain Privacy Accountant}
+Solidity has no floating point and no logarithms, so we use fixed-point numbers with 18 decimals. Two observations keep the accountant small. First, the logarithmic terms of the RDP conversion depend only on $\alpha$ and $\delta$, so we compute them once off-chain and pass them to the constructor as constants for 32 orders $\alpha$. Second, since Gaussian RDP is $\alpha\cdot\sum_r 1/(2z_r^2)$, the contract only has to store \emph{one number per hospital}, the running sum $A_u=\sum_r 1/(2z_r^2)$, and compute
+\begin{equation}
+\eps_u=\min_{\alpha}\bigl(\alpha A_u + c_\alpha\bigr),\; c_\alpha=\log\bigl(1-\tfrac1\alpha\bigr)-\tfrac{\log\delta+\log\alpha}{\alpha-1}.
+\end{equation}
+For a hospital with declared noise $\sigma$ and clip $C$, the increment is $C^2/(2\sigma^2 k)$, where $k$ is the number of hospitals whose noise is counted. Our first design stored one accumulator for each of the 32 orders, which ran into the EVM per-transaction gas limit (about 16.8 million); discovering that one number is enough fixed that (Section~\ref{sec:challenges}). The on-chain $\eps$ agrees with the analytical value within 0.1\% (8.006 against 8.000 for a target of 8) and always rounds up, so it is conservative.
+
+\subsubsection{On-Chain Verification of the Aggregate}
+Checking $\prod C_u = \Com(X;R)$ needs 1024-bit modular multiplication and exponentiation, which the EVM does not provide natively. It does, however, provide a precompiled contract for modular exponentiation. Squaring modulo $p$ is one call to it, and multiplication reduces to two squarings because
+\begin{equation}
+4ab \equiv (a+b)^2-(a-b)^2 \pmod p .
+\end{equation}
+We wrote a small big-integer library (\texttt{Big.sol}) that stores a 1024-bit integer as four 256-bit limbs and supports addition, subtraction and comparison, as well as exact division by 4 (by adding a suitable multiple of $p$ and shifting). The contract multiplies the commitments, computes $g^R\prod h_i^{X_i}$ with the precompile and checks equality. We tested the multiplication against Python big integers on random and special cases. The outcome of this check decides whether a round is accepted, so a lying server cannot submit a malicious aggregate.
+
+\subsubsection{Audits, Reputation, Stake and Rewards}
+The audit seed is the hash of the beacon and the Merkle root. The root only exists once every commitment is in, so nobody can choose who gets audited. Failing an audit lowers a hospital's reputation by 0.7, and below 0.4 it is banned, so a single failed audit bans it. Hospitals may post a stake when they register, and the server posts a bond. A failed audit slashes part of the stake and a ban forfeits all of it. Slashed funds go to a pool shared among hospitals that are not banned, in proportion to the rounds they took part in. We chose this deterministic rule over Shapley-value rewards because Shapley values need every hospital's individual update, which secure aggregation deliberately hides.
+
+\subsection{Additional Defences}
+\subsubsection{Validation Gate}
+A small public validation set (8\% of the hospitals' training data, held by the server) is used to check every round. If a round raises the validation loss by more than a tolerance $\tau=0.12$, it is rolled back and all participants are audited. The aggregate is then recomputed without the hospitals that failed. Audit frequency also rises for a few rounds after an alarm. This catches both attacks that random audits would miss and attackers who behave for several rounds before striking.
+
+\subsubsection{Blame Phase}
+When the commitment check fails, either the server or a hospital is at fault. In the blame phase, the surviving hospitals reveal their mask seeds and commitment openings to the auditor only. For each hospital the auditor recomputes the masked vector minus the masks and compares it with the opened commitment. A mismatch exposes the attacker, who is banned. If every hospital is consistent but the server's aggregate is not the sum of the openings, the server is to blame and its bond is slashed. The price is one round of exposure of the survivors' openings to the auditor.
+
+\subsection{Defence Coverage}
+\label{sec:coverage}
+Fig.~\ref{fig:coverage} summarises which mechanism stops which attack. A filled circle marks the primary defence and an open circle a mechanism that contributes or bounds the damage. Every row is backed by an automated test and by an experiment in Section~VI. The last row is a limit we state openly: an attacker who stays inside the norm bound (for example by flipping labels while keeping a small update) is bounded, not detected.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F22_defence_coverage}{\columnwidth}
+  \caption{Which defence stops which attack}
+  \label{fig:coverage}
+\end{figure}
+
+% =====================================================================
+\section{Deployment, Implementation and Challenges}
+
+\subsection{Four Deployment Topologies}
+\emph{Simulated ledger.} For large experiments we implemented the contract's rules in plain Python as a hash-chained log with the same methods; it lets us run 400-run experiments in minutes.
+
+\emph{Real contract on one node.} The Solidity contract is deployed to a local Hardhat chain and driven with web3.py. There are 60 funded accounts, each standing for one role. Gas is measured by the EVM, not estimated.
+
+\emph{Four-validator BFT network.} We also deployed the contract to a four-validator Hyperledger Besu network with QBFT consensus (Fig.~\ref{fig:qbft}). With $n=4$ validators and $f=1$, a block needs $2f+1=3$ validators, so the network keeps working with one validator down and halts, without forking, with two down. Besu has no accounts, so every role signs its own transactions locally. Block time is one second, and independent transactions of a phase are sent as a batch so they share a block.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F23_qbft_network}{0.85\columnwidth}
+  \caption{Four-validator QBFT network}
+  \label{fig:qbft}
+\end{figure}
+
+\emph{Distributed processes.} Finally, the server and every hospital run as separate operating-system processes. Hospitals talk to the server over HTTP and to the chain with their own accounts. Each hospital loads only its own data, generates its own keys, encrypts its shares for peers and posts its own transactions, following the sequence in Fig.~\ref{fig:swim}.
+
+\subsection{Implementation}
+The implementation is about 2,900 lines of Python (package \texttt{fedsec}), 650 lines of Solidity and 680 lines of tests. The four hospital files are read with pandas, imputed, standardised and split reproducibly for each random seed; for federations with more than four hospitals, silos are split into sub-clients. The default model is logistic regression with 14 parameters, chosen because under client-level DP noise is added to every parameter, so fewer parameters means less noise. A small neural network with 241 parameters gave only 0.57 accuracy at $\eps=8$ against 0.82 without DP; switching to the logistic model with fewer rounds lifted it to 0.77. Local training is plain minibatch SGD for 15 epochs at learning rate 0.05, and updates are clipped to $C=0.5$, slightly above the average update norm of 0.3.
+
+The class \texttt{Federation} runs a round exactly as in Section~IV-B. A configuration object switches each layer on or off (DP mode, secure aggregation, ledger backend, audit mode and rate, zero-knowledge proofs, validation gate, blame phase, stake, and malicious behaviours), which made the ablations easy. The ledger is an object with a fixed interface that both the simulated ledger and the real-chain bridge implement, so the same security tests run on both. Key agreement, HKDF and AES-GCM come from the \texttt{cryptography} library; Shamir sharing and the PRG are our own. Client-side and server-side secure-aggregation functions are kept separate so the same code serves the in-process simulation and the distributed run.
+
+Computing $g^r\prod h_i^{x_i}$ with 256-bit exponents is slow in Python. Updates are small fixed-point numbers, and negative numbers modulo $q$ look like 256-bit exponents. We therefore store the modular inverse of each generator and raise it to the small positive value $q-x$, which made commitments four times faster; committing to 14 values now takes a few milliseconds. A proof for the 14-parameter model contains 14 coordinate proofs and about 38 bit proofs, takes 0.32~s to create and 0.30~s to verify, and is 17~KB. Its hash is stored on the chain, so a hospital is bound to the proof it published.
+
+The Python class \texttt{EVMChain} deploys the contract, converts values to fixed point, signs and sends transactions, decodes logs into events and keeps a history of all transactions. To send transactions quickly we fix a gas limit per call instead of estimating it, which cut run time from 54~s to 12~s. On the real network, a \emph{batch} mode sends all independent transactions of a phase (for example all hospitals' commitments) without waiting and collects the receipts afterwards, so they share one block. In the distributed run the server is a simple HTTP service that steps through the phases of a round and waits for the hospitals at each phase, with timeouts so one crashed hospital cannot block a round. A Streamlit dashboard lets a user choose the number of hospitals, DP mode, budget, attacks, ledger backend and defences, then view accuracy, budget spent per hospital, chain events, a ledger explorer with real block heights and gas, a tamper test, and buttons to stop validators.
+
+\subsection{Challenges and How We Solved Them}
+\label{sec:challenges}
+Some of these problems changed our design, so we think they deserve a mention.
+\begin{enumerate}
+  \item \textbf{Poor utility under DP.} The first version (241-parameter network, 20 rounds) reached only 0.57 at $\eps=8$. A hyper-parameter search showed that under client-level DP, fewer rounds and a smaller model matter far more than anything else, hence logistic regression and 5--10 rounds.
+  \item \textbf{A membership attack that did nothing.} Without DP the loss-threshold attack only reached an AUC of about 0.5, because the model was not overfitting enough. We planted 50 ``out-of-distribution canaries'' in one hospital and attacked a deliberately overfitted model.
+  \item \textbf{A powerless statistical audit.} Our chi-square window for the noise audit was already wider than the signal for 14 parameters, so it could never catch a cheating hospital. That is why we devised the seeded noise audit.
+  \item \textbf{Late poisoning detection.} Random audits only catch an attacker once it is audited, and by then the model is damaged. When we repeated the experiment with 20 seeds, the 5-seed poisoning result (0.79) fell to 0.74 with large variance. This led to the validation gate and the zero-knowledge norm proofs.
+  \item \textbf{Runs that were not repeatable.} Random blinding factors went into the ledger hashes that seed the audit randomness and noise, so identical configurations differed in the second decimal. Fixing the blinding factors in the simulation resolved it, and ``secure aggregation on'' and ``off'' then gave the same model, as expected.
+  \item \textbf{The EVM gas cap.} The first contract stored 32 accumulators per hospital, and the transaction that closed a round needed more gas than the per-transaction cap. Noticing that Gaussian RDP is linear in $\alpha$ let us shrink the state to one accumulator per hospital.
+  \item \textbf{Besu on Windows.} Besu rejected the usual bootnode option on Windows because it was read as a file path. We used a static-nodes file, lowered the minimum number of peers needed for sync, and added proof-of-authority middleware to web3.py so it accepts QBFT block headers.
+  \item \textbf{Slow transactions.} Waiting for each receipt took 29--135~ms per transaction. A fixed gas limit and batching brought a 10-round run on the local chain to about 12~s.
+\end{enumerate}
+
+% =====================================================================
+\section{Testing and Evaluation}
+
+\subsection{Testing Strategy}
+Our rule was that no protection can be claimed unless a test exercises it. The 66 test cases (62 functions, some parametrised) run in about four minutes, mostly because of the consensus test, and are organised in four layers: cryptographic primitives, the federation with attacks, the real contract on the chain, and the multi-process and multi-node runs.
+
+The cryptographic tests check that group parameters are prime and generators have the right order; that Pedersen commitments are homomorphic and binding; that Shamir sharing reconstructs the secret from $t$ shares but not fewer; that secure aggregation returns the right sum with zero, two and three dropouts and aborts below the threshold; that Merkle proofs verify and invalid ones do not; and that the RDP accountant is monotone and its inverse consistent. The zero-knowledge proof has its own tests: valid proofs verify, a vector exactly at the bound and the zero vector verify, oversized vectors of three sizes cannot produce a valid proof, a proof cannot be replayed for another client, round or commitment, and any tampering makes it fail.
+
+Every protection from Section~IV has a federation test with the matching attack: forged masked input, a server that replaces or drops the aggregate or a hospital, a hospital omitting or understating its noise, a hospital scaling its update, an exhausted budget, an edited ledger and an edited model snapshot. Three tests guard against false accusations: with all parties honest and audits at 100\%, nobody is banned and the gate raises no false alarm. Other tests confirm that the gate stops poisoning with audits off, that the zero-knowledge proof bans a poisoner at a zero audit rate, that the robust baselines survive a sign-flip attacker but refuse to run with secure aggregation, that the blame phase bans a forger and restores liveness, and that it blames the server when all hospitals are consistent.
+
+On the real contract we check that every action comes from the right role's account, that strangers cannot call \texttt{postAggregate}, \texttt{reportAudit} or \texttt{register}, that a hospital posting the wrong noise level is rejected, that the on-chain $\eps$ matches the analytic accountant and is never below it, and that the 1024-bit multiplication agrees with Python integers on random and special cases (zero, one, $p-1$, carries) for both residues of $p \bmod 4$. Stake tests confirm that a ban forfeits the whole stake, the pool is shared equally among honest hospitals, honest hospitals can withdraw stake and reward, banned hospitals cannot, unstaked hospitals are refused, and a server blamed for a failed round loses part of its bond. The consensus test starts four Besu validators, runs a federation, checks all heads agree, kills one validator and completes another federation, then kills a second and checks that no new blocks appear. The distributed test starts one server and four hospitals, kills one in the second round, and checks that every aggregate is verified by the contract, the crashed hospital is reported as dropped, and it is charged for fewer rounds.
+
+We also wrote a script that runs thirteen attacks twice, against an undefended system (DP and secure aggregation only) and against the full system. Table~\ref{tab:demo} gives the verdicts; accuracy over many seeds is in the next subsections.
+
+\begin{table}[t]
+\centering
+\caption{Attack demonstration: result for each attack}
+\label{tab:demo}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{p{2.9cm}p{2.5cm}p{2.5cm}}
+\toprule
+\textbf{Attack} & \textbf{Undefended} & \textbf{Full system}\\
+\midrule
+Server reads an update        & Update fully readable       & Blocked (masked)\\
+Poisoning, sign-flip $\times$10 & Accuracy collapses        & Detected, banned\\
+Stealth poisoning (forged input) & Silently accepted        & Detected by commitment check\\
+Server reverses the aggregate & Silently accepted           & Detected, rounds rejected\\
+Server drops a hospital       & Silent                      & Detected by survivor check\\
+Hospital skips DP noise       & Undetectable                & Banned by noise audit\\
+Under-declares noise (budget) & Not enforced                & Refused by contract\\
+Rewrite ledger history        & No trail                    & Detected (hash chain)\\
+Swap a stored model           & No way to tell              & Detected (model hash)\\
+Label flipping within bound   & Small loss                  & \textbf{Not detected} (limit)\\
+Poisoner, audits off          & Accuracy collapses          & Banned by ZK proof in round 0\\
+Sleeper poisoner              & Accuracy collapses          & Detected (audits and gate)\\
+Forger stalls every round     & Rounds rejected, no culprit & Forger identified and banned\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Experimental Setup}
+Unless stated otherwise, results use the four real hospital silos, logistic regression, clip norm $C=0.5$ and $\delta = 10^{-5}$. All numbers are means with standard deviations over random seeds, and every table says how many seeds were used (between 5 and 20). Key settings: local training of 15 epochs of SGD with learning rate 0.05 and batch size 32; client-level Gaussian mechanism with an RDP accountant; distributed noise $\sigma=zC/\sqrt{h}$ and local noise $\sigma=zC$; X25519 masks, a self-mask and Shamir threshold $\lfloor m/2\rfloor+1$; Pedersen commitments in a 1024-bit group with 256-bit order and fixed point $2^{20}$; a default audit rate of 0.25; a validation gate on 8\% of training data with tolerance $\tau=0.12$; and an MLP with 1,665 parameters on Covertype.
+
+\subsection{Privacy and Utility}
+\subsubsection{Accuracy against the Privacy Budget}
+Fig.~\ref{fig:priv} (left) plots test accuracy against the privacy budget $\eps$ (smaller means more private) over 5 rounds, next to non-private FedAvg, with numbers in Table~\ref{tab:priv}. At $\eps=8$ our distributed DP reaches 0.770 accuracy against 0.667 for local DP, while non-private FedAvg reaches 0.815, the same as centralised training (0.815), so federating costs no accuracy. At $\eps=16$ the values are 0.795 and 0.759, and at $\eps=32$ the gap nearly closes (0.806 and 0.788). The reason is that local DP adds $\sqrt{n}$ times more noise, since every one of the $n$ hospitals adds its own full share.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F02_privacy_vs_accuracy}{\columnwidth}
+  \caption{Privacy--utility trade-off and effect of the number of rounds}
+  \label{fig:priv}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Accuracy against privacy budget (5 rounds, 8 seeds, mean $\pm$ s.d.)}
+\label{tab:priv}
+\small
+\begin{tabular}{rcc}
+\toprule
+\textbf{$\eps$} & \textbf{Local DP} & \textbf{Distributed DP (ours)}\\
+\midrule
+1  & 0.548 $\pm$ 0.088 & 0.565 $\pm$ 0.089\\
+2  & 0.564 $\pm$ 0.088 & 0.597 $\pm$ 0.081\\
+4  & 0.593 $\pm$ 0.077 & 0.679 $\pm$ 0.051\\
+8  & 0.667 $\pm$ 0.057 & \textbf{0.770 $\pm$ 0.036}\\
+16 & 0.759 $\pm$ 0.036 & 0.795 $\pm$ 0.023\\
+32 & 0.788 $\pm$ 0.025 & 0.806 $\pm$ 0.011\\
+\midrule
+\multicolumn{3}{c}{FedAvg without privacy: 0.815 $\pm$ 0.015; centralised: 0.815 $\pm$ 0.023}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Effect of the Number of Rounds}
+Fig.~\ref{fig:priv} (right) fixes $\eps = 8$ and varies the number of rounds. This surprised us at first: more rounds hurt under DP, because a fixed budget has to be split across rounds, so each round gets less budget and more noise. As Table~\ref{tab:rounds} shows, distributed DP peaks at 10 rounds (0.783) and falls to 0.712 at 40 rounds.
+
+\begin{table}[t]
+\centering
+\caption{Accuracy against the number of rounds at $\eps=8$ (8 seeds)}
+\label{tab:rounds}
+\small
+\begin{tabular}{rcc}
+\toprule
+\textbf{Rounds} & \textbf{Local DP} & \textbf{Distributed DP}\\
+\midrule
+3  & 0.672 $\pm$ 0.070 & 0.755 $\pm$ 0.030\\
+5  & 0.667 $\pm$ 0.057 & 0.770 $\pm$ 0.036\\
+10 & 0.705 $\pm$ 0.076 & \textbf{0.783 $\pm$ 0.037}\\
+20 & 0.652 $\pm$ 0.120 & 0.720 $\pm$ 0.073\\
+40 & 0.655 $\pm$ 0.067 & 0.712 $\pm$ 0.041\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Convergence and Per-Hospital Accuracy}
+Fig.~\ref{fig:conv} tracks accuracy per round for 8 hospitals at $\eps=8$ over 15 rounds. With honest hospitals (left), our system (secure aggregation, distributed DP and the ledger) converges close to FedAvg, at about 0.81 against 0.82, while local DP settles at 0.70. On the right, one extra hospital sends an update ten times larger and with the opposite sign. With no defence, accuracy collapses from the start to about 0.34; with audits and the validation gate the attack is caught early.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F11_convergence_curves}{\columnwidth}
+  \caption{Accuracy per round, without and with a poisoner}
+  \label{fig:conv}
+\end{figure}
+
+An average hides who carries the privacy burden, so Fig.~\ref{fig:silo} and Table~\ref{tab:silo} give accuracy on each hospital's own test set at $\eps = 8$. Every hospital loses some accuracy to DP relative to FedAvg, and distributed DP beats local DP at every hospital. Variance is highest at Switzerland and VA, the smallest silos (123 and 200 patients).
+
+\begin{figure}[t]
+  \centering
+  \figimg{F12_per_hospital_accuracy}{0.95\columnwidth}
+  \caption{Accuracy on each hospital's own test set}
+  \label{fig:silo}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Per-hospital accuracy at $\eps=8$ (10 seeds)}
+\label{tab:silo}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{System} & \textbf{Cleveland} & \textbf{Hungarian} & \textbf{Switzerland} & \textbf{VA}\\
+\midrule
+FedAvg (no privacy) & 0.828 $\pm$ 0.040 & 0.830 $\pm$ 0.027 & 0.897 $\pm$ 0.052 & 0.762 $\pm$ 0.058\\
+Local DP            & 0.700 $\pm$ 0.072 & 0.714 $\pm$ 0.075 & 0.729 $\pm$ 0.180 & 0.664 $\pm$ 0.115\\
+Distributed DP (ours) & 0.786 $\pm$ 0.048 & 0.822 $\pm$ 0.043 & 0.852 $\pm$ 0.066 & 0.720 $\pm$ 0.068\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Protection against Information Leakage}
+\subsubsection{Membership Inference}
+We planted 50 out-of-distribution samples in one hospital's training data, trained an overfitting model (a neural net with 64 hidden units and 30 local epochs per round) and attacked it with a loss threshold (Fig.~\ref{fig:mia}, Table~\ref{tab:mia}). Without DP ($\eps = \infty$) the attacker's AUC is 0.66, well above the 0.5 of random guessing. With DP it drops to 0.57 at $\eps=256$, 0.53 at $\eps=64$, 0.47 at $\eps=16$ and 0.49 at $\eps=4$, i.e.\ chance level, while model accuracy falls from 0.79 to 0.54.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F03_membership_inference}{0.9\columnwidth}
+  \caption{Membership-inference AUC against the privacy budget}
+  \label{fig:mia}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Membership inference on planted canary records (5 seeds)}
+\label{tab:mia}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Setting} & \textbf{Model accuracy} & \textbf{Attack AUC} & \textbf{TPR at 10\% FPR}\\
+\midrule
+No DP          & 0.787 $\pm$ 0.032 & 0.660 $\pm$ 0.060 & 0.176 $\pm$ 0.071\\
+$\eps=256$     & 0.771 $\pm$ 0.033 & 0.570 $\pm$ 0.053 & 0.152 $\pm$ 0.066\\
+$\eps=64$      & 0.655 $\pm$ 0.076 & 0.531 $\pm$ 0.060 & 0.118 $\pm$ 0.058\\
+$\eps=16$      & 0.556 $\pm$ 0.054 & 0.470 $\pm$ 0.047 & 0.085 $\pm$ 0.014\\
+$\eps=4$       & 0.543 $\pm$ 0.061 & 0.488 $\pm$ 0.057 & 0.101 $\pm$ 0.028\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Fig.~\ref{fig:roc} plots the ROC curves on log--log axes, where the low false-positive region matters most \cite{carlini2022}. The curve without DP is above all the others across the range, while all the DP curves lie along the same line. One honest caveat: on the real patient records (not the canaries), the attack without DP stayed near an AUC of 0.5, simply because the model was not overfitting.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F04_mia_roc_curves}{0.8\columnwidth}
+  \caption{ROC curves of the membership-inference attack (log--log)}
+  \label{fig:roc}
+\end{figure}
+
+\subsubsection{What the Server Sees}
+To measure what the server can extract, we compute the cosine similarity between the vector it holds for a hospital and that hospital's true update (Fig.~\ref{fig:leak}, for 4, 8 and 16 hospitals). Without secure aggregation the similarity is 1.0, so the server has every update. With secure aggregation it is 0.0 up to noise. The resulting model is identical in both cases: with the same seed, switching secure aggregation on or off did not change the model at all.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F05_server_view_leakage}{0.9\columnwidth}
+  \caption{Similarity between the server's copy and the true update}
+  \label{fig:leak}
+\end{figure}
+
+\subsection{Attacks and Defences}
+\subsubsection{Attack Matrix}
+Fig.~\ref{fig:attacks} and Table~\ref{tab:attacks} compare an undefended system (DP and secure aggregation only) with the full system for the attacks that affect accuracy or can be detected, over 20 seeds. Sign-flip poisoning drops the undefended system to 0.33 from 0.80, while the full system reaches 0.74 with 25\% auditing and 0.77 with 50\%. A stealth forger (one that shows the auditor a valid update while sending a poisoned one) and a server that reverses the aggregate bring accuracy down to 0.70 and 0.68, but in each case the commitment check rejects the round and accuracy returns to 0.79--0.80. A hospital that skips its DP noise does not change accuracy but is banned every time. Label flipping within the norm bound is the exception: accuracy stays at 0.76--0.77 and the attack is not detected, because its update is small.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F06_attacks_undefended_vs_defended}{\columnwidth}
+  \caption{Attacks against the undefended and the full system}
+  \label{fig:attacks}
+\end{figure}
+
+\begin{table*}[t]
+\centering
+\caption{Attack matrix: accuracy and detection rate (20 seeds)}
+\label{tab:attacks}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Attack} & \textbf{Undefended} & \textbf{Audit 25\%} & \textbf{Audit 50\%} & \textbf{Detected (25\%)}\\
+\midrule
+None (honest)                      & 0.80 $\pm$ 0.03 & 0.80 $\pm$ 0.02 & 0.80 $\pm$ 0.03 & 0\% (no false alarms)\\
+Sign-flip $\times$10 poisoning     & 0.33 $\pm$ 0.05 & 0.74 $\pm$ 0.16 & 0.77 $\pm$ 0.08 & 95\%\\
+Stealth poison (forged input)      & 0.70 $\pm$ 0.07 & 0.79 $\pm$ 0.03 & 0.79 $\pm$ 0.03 & 100\%\\
+Server reverses aggregate          & 0.68 $\pm$ 0.12 & 0.79 $\pm$ 0.04 & 0.80 $\pm$ 0.03 & 100\%\\
+Server drops a hospital            & 0.80 $\pm$ 0.04 & 0.80 $\pm$ 0.03 & 0.80 $\pm$ 0.03 & 100\%\\
+Hospital skips DP noise            & 0.81 $\pm$ 0.03 & 0.81 $\pm$ 0.03 & 0.80 $\pm$ 0.03 & 100\%\\
+Under-declared noise (budget dodge)& 0.81 $\pm$ 0.03 & 0.80 $\pm$ 0.03 & 0.80 $\pm$ 0.03 & 100\% (refused)\\
+Label flipping (2 hospitals)        & 0.76 $\pm$ 0.04 & 0.77 $\pm$ 0.04 & 0.76 $\pm$ 0.04 & \textbf{0\%} (limit)\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsubsection{Ablation: What Each Layer Buys}
+Fig.~\ref{fig:ablation} and Table~\ref{tab:ablation} add the components one at a time (FedAvg, then DP, then secure aggregation, then the ledger with commitments, audits and verification, then the validation gate, then the blame phase) and test five scenarios. Neither DP nor secure aggregation helps against attacks: the poisoner's accuracy stays at 0.32--0.33 and nothing is detected. Adding the ledger lifts it to 0.65 with 88\% of poisoners detected, and fixes forgery (0.68 to 0.79) and the reversing server (0.71 to 0.80). Adding the validation gate brings the poisoner case to 0.78 with 100\% detection. This has a visible cost: the honest case drops to 0.79 with the gate against 0.81 without it, because 8\% fewer training rows are used.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F10_ablation_layers}{\columnwidth}
+  \caption{Ablation: accuracy and detection as layers are added}
+  \label{fig:ablation}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Ablation: final accuracy as layers are added (8 seeds)}
+\label{tab:ablation}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Layers} & \textbf{Honest} & \textbf{Poisoner} & \textbf{Forger} & \textbf{Server reverses} & \textbf{Skips noise}\\
+\midrule
+1 FedAvg                          & 0.82 & 0.33 & 0.74 & 0.81 & 0.82\\
+2 + DP                            & 0.81 & 0.32 & 0.68 & 0.71 & 0.81\\
+3 + secure aggregation            & 0.81 & 0.32 & 0.68 & 0.71 & 0.81\\
+4 + ledger (commit, audit, verify)& 0.81 & 0.65 & 0.79 & 0.80 & 0.81\\
+5 + validation gate               & 0.79 & 0.78 & 0.80 & 0.80 & 0.81\\
+6 + blame phase                   & 0.79 & 0.78 & 0.79 & 0.81 & 0.81\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Fixing Late Detection}
+\subsubsection{Gate and Zero-Knowledge Proofs}
+\label{sec:late}
+The weakest earlier result was poisoning under random audits: at a 25\% audit rate we got $0.71\pm 0.15$ (16 seeds), because an attacker who is audited only later can already have damaged the model. We therefore added the validation gate and zero-knowledge norm proofs. Fig.~\ref{fig:late} and Table~\ref{tab:late} compare the policies against a persistent poisoner and a \emph{sleeper} who behaves for five rounds and then poisons. With the gate, the persistent poisoner case improves to $0.788\pm0.028$, and every attack is detected even at a 10\% audit rate ($0.800\pm0.033$). The zero-knowledge proofs give $0.785\pm0.031$ and $0.800\pm0.027$ respectively, banning 100\% of attackers with no audits at all. No defence raised a false alarm on honest runs.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F07_fixing_late_detection}{\columnwidth}
+  \caption{Defence policies against a persistent and a sleeper poisoner}
+  \label{fig:late}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Defence policies against poisoning (16 seeds; ZK: 8 seeds)}
+\label{tab:late}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Defence} & \textbf{Persistent} & \textbf{Sleeper} & \textbf{Honest run}\\
+\midrule
+None (DP + secure aggregation) & 0.340 $\pm$ 0.044 & 0.556 $\pm$ 0.089 & 0.807 $\pm$ 0.026\\
+Random audits, 25\%            & 0.708 $\pm$ 0.153 & 0.719 $\pm$ 0.098 & 0.804 $\pm$ 0.029\\
+Audits 25\% + validation gate  & 0.788 $\pm$ 0.028 & 0.767 $\pm$ 0.063 & 0.803 $\pm$ 0.022\\
+Audits 10\% + validation gate  & 0.800 $\pm$ 0.033 & 0.768 $\pm$ 0.060 & 0.807 $\pm$ 0.028\\
+ZK norm proofs, audits 0\%     & \textbf{0.785 $\pm$ 0.031} & \textbf{0.800 $\pm$ 0.027} & 0.795 $\pm$ 0.016\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsubsection{The Privacy Cost of Each Defence}
+Security bought with privacy is not free, so Fig.~\ref{fig:pareto} plots accuracy against the fraction of rounds in which an honest hospital gets opened. With the validation gate, the accuracy gain costs an emergency audit and a higher audit rate after an alarm, so honest hospitals are opened in 30--48\% of rounds. The zero-knowledge proof reaches the same accuracy while staying private, since nobody's data is opened.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F08_accuracy_vs_exposure}{\columnwidth}
+  \caption{Accuracy against the privacy cost of the defence}
+  \label{fig:pareto}
+\end{figure}
+
+\subsubsection{Audit Rate and Audit Mode}
+\label{sec:audit}
+Fig.~\ref{fig:audit} and Table~\ref{tab:audit} explore the audit rate. The left panel shows why we had to move from the first audit to the second: the \emph{statistical} audit never caught a hospital that skipped its noise (0\% detection at every rate), whereas the \emph{seeded-noise} audit caught it in every run above a 25\% audit rate, after 3.1 rounds on average at 25\%, 0.8 rounds at 50\% and immediately at 100\%. At a 10\% rate, 70\% of cheaters were caught within 10 rounds. The middle panel shows model accuracy under poisoning with random audits: 0.36 with no audits, 0.64 at 10\%, 0.72 at 25\% and 0.80 at 50\%. The right panel shows the cost: exposure of honest hospitals tracks the audit rate (0.09, 0.27, 0.50 and 1.0 for rates 0.1, 0.25, 0.5 and 1).
+
+\begin{figure}[t]
+  \centering
+  \figimg{F13_audit_rate_tradeoff}{\columnwidth}
+  \caption{Audit rate: detection, accuracy and exposure}
+  \label{fig:audit}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Detection of a hospital skipping its noise (seeded audit, 20 seeds)}
+\label{tab:audit}
+\small
+\begin{tabular}{rccc}
+\toprule
+\textbf{Audit rate} & \textbf{Caught} & \textbf{First detection (round)} & \textbf{Honest exposure}\\
+\midrule
+0.10 & 70\%  & 3.7 & 0.09\\
+0.25 & 100\% & 3.1 & 0.27\\
+0.50 & 100\% & 0.8 & 0.50\\
+1.00 & 100\% & 0.0 & 1.00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with Robust Aggregation}
+Fig.~\ref{fig:baselines} and Table~\ref{tab:baselines} compare our approach with Krum, Multi-Krum, coordinate-wise median and trimmed mean over five scenarios (16 seeds). The baselines are favoured: Krum is told the number of attackers in advance, and all of them run without any DP requirement. We want to state the finding plainly: \textbf{the robust aggregators match or beat our approach on accuracy}. Under the $\times10$ sign-flip attack, Multi-Krum scores 0.819, trimmed mean 0.811 and median 0.808, against 0.788 for ours; under label flipping, median scores 0.793 and trimmed mean 0.805 against 0.773. Krum alone loses accuracy even on clean data (0.761), and plain FedAvg is destroyed by the large attack (0.336).
+
+\begin{figure}[t]
+  \centering
+  \figimg{F09_vs_robust_aggregation}{\columnwidth}
+  \caption{Robust aggregation baselines against our system}
+  \label{fig:baselines}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Accuracy under attack: baselines against our system (16 seeds)}
+\label{tab:baselines}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{System} & \textbf{Honest} & \textbf{Label-flip} & \textbf{Flip $\times$1} & \textbf{Flip $\times$10} & \textbf{Sleeper $\times$10}\\
+\midrule
+FedAvg (mean)       & 0.814 & 0.805 & 0.816 & 0.336 & 0.516\\
+Coordinate median   & 0.814 & 0.793 & 0.810 & 0.808 & 0.811\\
+Trimmed mean        & 0.813 & 0.805 & 0.814 & 0.811 & 0.814\\
+Krum                & 0.761 & 0.779 & 0.792 & 0.794 & 0.770\\
+Multi-Krum          & 0.814 & 0.814 & 0.819 & 0.819 & 0.814\\
+\textbf{Ours}       & 0.803 & 0.773 & 0.792 & 0.788 & 0.767\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The table has to be read together with what each system lets the server see. Every baseline examines individual hospital updates, so the server sees all of them (the similarity in Fig.~\ref{fig:leak} is 1.0), and the baselines have no privacy budget, no commitments and no audit trail. Our system keeps every individual update secret and auditable, and pays 0.01--0.05 in accuracy for that (part of it is the DP cost, 0.803 against 0.814 on honest data). We therefore do not claim better robustness to poisoning; we claim comparable robustness with zero leakage of any individual update to the server. Because Krum or the median need to see the updates, they cannot be used inside this system.
+
+\subsection{Dropout and Budget Accounting}
+In practice hospitals disconnect. Fig.~\ref{fig:dropout} and Table~\ref{tab:dropout} test 16 hospitals with 0\% to 40\% of them dropping out each round. All ten rounds finish up to a 20\% dropout rate; at 30\% only 8.3 of ten finish and at 40\% only 5.7, because too few survivors remain to meet the threshold in some rounds. Accuracy does not suffer (0.81--0.83). The right-hand graph shows an effect we find interesting: the $\eps$ recorded by the contract rises from 8.0 to 9.04 at 20\% dropout. Hospitals that disconnected took their share of the noise with them, so the aggregate was less noisy than planned, and the contract charged the real cost correctly. Fig.~\ref{fig:eps} shows the same per round. At 40\% dropout $\eps$ falls (to 7.28) only because rounds are incomplete.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F15_dropout_tolerance}{\columnwidth}
+  \caption{Dropout tolerance and real privacy cost}
+  \label{fig:dropout}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \figimg{F14_epsilon_over_rounds}{0.85\columnwidth}
+  \caption{Privacy budget consumed per round with dropout}
+  \label{fig:eps}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Dropout tolerance with 16 hospitals (3 seeds)}
+\label{tab:dropout}
+\scriptsize
+\begin{tabular}{rccc}
+\toprule
+\textbf{Dropout} & \textbf{Accuracy} & \textbf{Rounds done (of 10)} & \textbf{$\eps$ spent}\\
+\midrule
+0\%  & 0.817 $\pm$ 0.002 & 10.0 & 8.00\\
+10\% & 0.833 $\pm$ 0.011 & 10.0 & 8.60\\
+20\% & 0.811 $\pm$ 0.018 & 10.0 & 9.04\\
+30\% & 0.825 $\pm$ 0.007 & 8.3  & 8.34\\
+40\% & 0.821 $\pm$ 0.016 & 5.7  & 7.28\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cost of the System}
+\subsubsection{Overhead of Each Layer}
+Fig.~\ref{fig:overhead} and Table~\ref{tab:overhead} show the overhead of each added layer for 4 to 32 hospitals on the simulated ledger. Plain FedAvg costs 112 bytes per hospital per round (14 parameters of 8 bytes). Secure aggregation raises this to 1.2~KB for 4 hospitals and 6.8~KB for 32, since key and share traffic grows with the number of hospitals. Computation stays at 0.2--0.4~s per round, dominated by local training.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F16_overhead_vs_clients}{\columnwidth}
+  \caption{Overhead of each layer against the number of hospitals}
+  \label{fig:overhead}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Overhead of the full system against plain FedAvg (simulated ledger)}
+\label{tab:overhead}
+\scriptsize
+\begin{tabular}{rccc}
+\toprule
+\textbf{Hospitals} & \textbf{FedAvg B/round} & \textbf{Full system B/round} & \textbf{Time/round (s)}\\
+\midrule
+4  & 112 & 1,400 & 0.21\\
+8  & 112 & 2,192 & 0.32\\
+16 & 112 & 3,776 & 0.26\\
+32 & 112 & 6,944 & 0.39\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Cost of the Zero-Knowledge Proof}
+\label{sec:zkcost}
+Proving and verifying costs are in Fig.~\ref{fig:zkcost} and Table~\ref{tab:zk}: for 14 parameters, 0.32~s to prove and 0.30~s to verify (17~KB); for 256 parameters, 2.9~s and 2.4~s (146~KB). Extrapolating, our 1,665-parameter Covertype model would need roughly 19~s per hospital per round, so proving is only practical for small models. That is acceptable for logistic regression on tabular clinical data (about 5~s per round for 8 hospitals to prove and 5~s to verify, without parallelisation).
+
+\begin{figure}[t]
+  \centering
+  \figimg{F17_zk_proof_cost}{0.9\columnwidth}
+  \caption{Cost of the zero-knowledge norm proof against model size}
+  \label{fig:zkcost}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Zero-knowledge norm proof: measured cost}
+\label{tab:zk}
+\scriptsize
+\begin{tabular}{rccc}
+\toprule
+\textbf{Parameters} & \textbf{Prove (s)} & \textbf{Verify (s)} & \textbf{Proof size (KB)}\\
+\midrule
+14  & 0.32 & 0.30 & 17.4\\
+51  & 0.75 & 0.64 & 37.1\\
+128 & 1.61 & 1.31 & 78.0\\
+256 & 2.93 & 2.36 & 146.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Real Blockchain Costs}
+Chain costs are measured, not estimated. Fig.~\ref{fig:chains} and Table~\ref{tab:chains} compare the single Hardhat node with the four-validator QBFT network for 4 and 8 hospitals, with the contract verifying the aggregate itself. A round takes 23 transactions for 4 hospitals and about 42 for 8, and runs in about 1 second on the single node. The BFT network needs about 14--19 seconds per round because blocks are one second apart and a round has about thirteen sequential steps. Over five rounds on the single node with 4 to 32 hospitals, gas per round grows from 2.2 million to 14.2 million (about 0.44 million per hospital), and the largest single transaction (opening a round for 32 hospitals) uses 4.5 million gas, well under the transaction cap (Table~\ref{tab:gasn}). On-chain verification of the aggregate costs about 1.7 million gas per round on the single node and about 0.9--1.0 million on Besu; we suspect this comes from a recent EVM hard fork in Hardhat that makes the modular-exponentiation precompile more expensive.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F18_chain_backends}{\columnwidth}
+  \caption{One Hardhat node against four QBFT validators}
+  \label{fig:chains}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Real chains with on-chain verification of the aggregate}
+\label{tab:chains}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Backend} & \textbf{Hosp.} & \textbf{Tx/round} & \textbf{Gas/round (M)} & \textbf{Verify gas (M)} & \textbf{s/round}\\
+\midrule
+Hardhat (1 node)   & 4 & 23.0 & 4.69 & 1.69 & 1.4\\
+Hardhat (1 node)   & 8 & 41.7 & 6.66 & 1.70 & 0.8\\
+Besu QBFT (4 val.) & 4 & 23.0 & 3.89 & 0.89 & 19.0\\
+Besu QBFT (4 val.) & 8 & 41.7 & 5.96 & 1.00 & 13.7\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Gas and on-chain $\eps$ against the number of hospitals (single node, 5 rounds)}
+\label{tab:gasn}
+\scriptsize
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{Hosp.} & \textbf{Tx/round} & \textbf{Gas/round (M)} & \textbf{Largest tx (M)} & \textbf{$\eps$ on chain}\\
+\midrule
+4  & 21.8  & 2.19  & 0.76 & 8.006\\
+8  & 39.0  & 3.91  & 1.29 & 8.006\\
+16 & 74.0  & 7.39  & 2.35 & 8.006\\
+32 & 141.4 & 14.18 & 4.47 & 8.006\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:gas} and Table~\ref{tab:gas} show where the gas goes for 8 hospitals over 5 rounds. The on-chain aggregate check and opening rounds dominate, followed by the hospitals' own transactions. This level of gas is fine for a private or consortium chain; on a public chain with a 30-million-gas block it would be too expensive for 32 hospitals.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F19_gas_breakdown}{0.9\columnwidth}
+  \caption{Gas by contract method}
+  \label{fig:gas}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Gas by contract method (8 hospitals, 5 rounds, measured)}
+\label{tab:gas}
+\scriptsize
+\begin{tabular}{lrr}
+\toprule
+\textbf{Method} & \textbf{Gas (million)} & \textbf{Calls}\\
+\midrule
+verifyAggregate & 8.54 & 5\\
+beginRound      & 6.45 & 5\\
+postIntent      & 3.36 & 40\\
+postCommitment  & 2.58 & 40\\
+revealNonce     & 2.40 & 40\\
+markSubmitted   & 2.36 & 40\\
+postProof       & 1.94 & 40\\
+postAggregate   & 1.62 & 5\\
+other (deploy, setGroup, register, audits, roots) & 12.8 & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Distributed Run}
+We ran one server process and five hospital processes for four rounds, once without failure and once with hospital 2 crashing in the first round after key exchange (Table~\ref{tab:dist}). In both runs every round was accepted and every aggregate verified by the contract. In the crash run, the second round had four survivors and one dropped hospital; the server rebuilt the dropped hospital's masks from the survivors' shares, the contract still verified the aggregate, and the hospital rejoined in the following round. The run took 23~s without a crash and 35~s with one (the server waits out a timeout for the undelivered message), using 11.0 and 11.9 million gas respectively. In an earlier three-round run with five hospitals, the crashed hospital was charged $\eps=6.35$ while the others were charged 8.42, because the contract charges for the noise actually contributed.
+
+\begin{table}[t]
+\centering
+\caption{Distributed run with six processes (one server, five hospitals)}
+\label{tab:dist}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrcccc}
+\toprule
+\textbf{Scenario} & \textbf{Rnd} & \textbf{Accepted} & \textbf{Verified} & \textbf{Survivors} & \textbf{Acc.}\\
+\midrule
+No crash & 0 & Yes & Yes & 5 & 0.593\\
+No crash & 1 & Yes & Yes & 5 & 0.797\\
+No crash & 2 & Yes & Yes & 5 & 0.810\\
+No crash & 3 & Yes & Yes & 5 & 0.831\\
+\midrule
+Hospital 2 crashes in round 1 & 0 & Yes & Yes & 5 & 0.732\\
+ & 1 & Yes & Yes & 4 (1 dropped) & 0.675\\
+ & 2 & Yes & Yes & 5 & 0.693\\
+ & 3 & Yes & Yes & 5 & 0.710\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{A Second Dataset}
+Fig.~\ref{fig:covtype} and Table~\ref{tab:cov} give results on the Forest Covertype dataset with the 1,665-parameter network. This is a negative result and we report it as one. Without DP the network reaches 0.778 accuracy; with DP at $\eps=8$ it reaches 0.580 (distributed) and 0.576 (local), and at $\eps=32$ 0.592 and 0.584. Client-level DP is expensive here because there are only four hospitals and noise is added to every parameter (total noise grows with the square root of the number of parameters). The advantage of distributed over local DP seen on the heart data disappears, since the $\sqrt{n}$ factor is small with four hospitals and noise swamps the signal anyway. Poisoning defences recover only part of the loss (0.374 with no defence, 0.622 with audits and the gate, against 0.778 without poisoning). We believe DP on a model this large needs many more hospitals or record-level DP, and we did not try the zero-knowledge proof here because of its cost.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F20_second_dataset_covertype}{\columnwidth}
+  \caption{Results on the Forest Covertype dataset}
+  \label{fig:covtype}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Forest Covertype, network with 1,665 parameters (4 seeds)}
+\label{tab:cov}
+\scriptsize
+\begin{tabular}{lcc}
+\toprule
+\textbf{Setting} & \textbf{Accuracy} & \textbf{AUC}\\
+\midrule
+No DP                              & 0.778 $\pm$ 0.008 & 0.854 $\pm$ 0.013\\
+Distributed DP, $\eps=32$          & 0.592 $\pm$ 0.039 & 0.587 $\pm$ 0.026\\
+Local DP, $\eps=32$                & 0.584 $\pm$ 0.036 & 0.571 $\pm$ 0.041\\
+Distributed DP, $\eps=8$           & 0.580 $\pm$ 0.042 & 0.567 $\pm$ 0.042\\
+Local DP, $\eps=8$                 & 0.576 $\pm$ 0.055 & 0.559 $\pm$ 0.040\\
+Sign-flip, no defence              & 0.374 $\pm$ 0.008 & 0.477 $\pm$ 0.005\\
+Sign-flip, audits 25\% + gate      & 0.622 $\pm$ 0.012 & 0.683 $\pm$ 0.027\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+%%% ADDITION -- this whole section is new and is not in the project report.
+%%% Every number in it is taken from, or computed directly from, the report's
+%%% own tables (Tables overhead, chains and gasn).
+\section{Simulated Ledger versus Real Blockchain}
+\label{sec:ledgercmp}
+
+Our platform runs the same protocol on four backends, so we can ask a question that most blockchain-FL papers cannot: \emph{how much does a simulated ledger tell you about the real thing?} This matters in practice, because simulation is what makes 400-run experiments possible, while the chain is what makes the guarantees real.
+
+\subsection{What Is Identical}
+The federation loop talks to the ledger through one fixed interface, implemented once by the simulated ledger and once by the web3.py bridge to the Solidity contract. The same security tests therefore run against both. The rules enforced are the same: admission by ban, stake and budget; the public beacon; audit selection from the beacon and Merkle root; norm and noise audits; the survivor check; stake and slashing. The privacy accounting also agrees: the on-chain $\eps$ was 8.006 against the analytical 8.000 for a target of 8, within 0.1\% and rounded upward.
+
+\subsection{What Differs}
+Table~\ref{tab:ledgercmp} sets the backends side by side. Three differences stand out.
+\begin{table}[t]
+\centering
+\caption{Simulated ledger against the real chains}
+\label{tab:ledgercmp}
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{p{1.9cm}p{1.8cm}p{1.8cm}p{1.9cm}}
+\toprule
+\textbf{Property} & \textbf{Simulated} & \textbf{Hardhat (1 node)} & \textbf{Besu QBFT (4 val.)}\\
+\midrule
+Implementation & Python, hash-chained log & Solidity on local EVM & Solidity on QBFT chain\\
+Seconds/round, 4 hosp. & 0.21 & 1.4 & 19.0\\
+Seconds/round, 8 hosp. & 0.32 & 0.8 & 13.7\\
+Gas measured & No & Yes & Yes\\
+Verify gas/round (M), 4 hosp. & n/a & 1.69 & 0.89\\
+Consensus latency & None & None & 1 s blocks\\
+Fault tolerance & n/a & Single trusted node & 1 faulty validator\\
+Experiment scale & 400-run sweeps & Single runs & Single runs\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\emph{Latency.} Relative to the simulated ledger, the single node is about 6.7$\times$ slower at 4 hospitals and 2.5$\times$ at 8; the QBFT network is about 90$\times$ and 43$\times$ slower. Against the single node, QBFT is 13.6$\times$ (4 hospitals) and 17.1$\times$ (8 hospitals) slower. These ratios mix separate experiments, so they should be read as orders of magnitude. The QBFT time is explained almost entirely by consensus: with one-second blocks and about thirteen sequential steps per round, a floor of roughly 13~s per round is expected, and we measured 13.7~s at 8 hospitals (19.0~s at 4 hospitals, which we did not investigate further). Batching independent transactions is what keeps the figure from being several times larger.
+
+\emph{Cost.} A simulation cannot measure gas, and gas is what ultimately limits how many hospitals a deployment can support. On the single node, gas per round grows almost exactly linearly with the number of hospitals; a least-squares fit to the four measured points gives about $0.43n+0.49$ million gas per round (Fig.~\ref{fig:gasfit}), with every point within 0.05 million of the line. Per-hospital cost is therefore roughly constant, which is the property we hoped for when we reduced the accountant's state to one number per hospital.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F26_gas_scaling}{0.9\columnwidth}
+  \caption{Gas per round against the number of hospitals (single node), with a least-squares line}
+  \label{fig:gasfit}
+\end{figure}
+
+\emph{Verification gas.} Even the same contract does not cost the same on different chains: the on-chain aggregate check used about 1.7 million gas on Hardhat but 0.9--1.0 million on Besu. A cost study done only on one local development chain would therefore overstate (or understate) the cost on another client, which is a reason to measure on the chain you plan to use.
+
+\begin{figure}[t]
+  \centering
+  \figimg{F25_ledger_vs_chain_time}{0.9\columnwidth}
+  \caption{Seconds per round on the simulated ledger and on the two real chains (log scale)}
+  \label{fig:ledgertime}
+\end{figure}
+
+\subsection{What Each Backend Is Good For}
+The simulated ledger is the right tool for anything statistical: accuracy, detection rates, ablations and attack matrices over many seeds. Everything in Sections VI-C to VI-H was run that way. The single Hardhat node is the right tool for correctness and cost of the contract itself: access control, fixed-point accounting, 1024-bit arithmetic and gas. The four-validator network is the only backend that can show liveness and safety under a faulty validator, and the only one whose latency reflects consensus. None of the three replaces the others, and a result should be attributed to the backend that can actually support it. For example, our latency and fault-tolerance claims rest on Besu alone, and our accuracy claims on the simulation alone.
+
+\subsection{Threats to this Comparison}
+All backends run on one laptop, so no network delay is included. The simulated and real timings come from different experiments with different seeds, so ratios are approximate. We did not compare trained model weights bit for bit between backends; that check is left for future work.
+
+% =====================================================================
+\section{Discussion and Limitations}
+\label{sec:limits}
+
+Taken together, the results show a consistent picture. Federation alone costs no accuracy (0.815 for both FedAvg and the centralised model). Privacy does cost accuracy, but least when noise is shared under secure aggregation and rounds are few. The server learns nothing about individual updates. The model stops leaking membership at moderate budgets. All attacks in our suite are detected or mitigated except one that stays inside the norm bound. The contract does the budgeting, verification and incentives, and keeps working through one Byzantine validator and through a crashed hospital running in its own process.
+
+The results also show weaknesses that we want to state clearly. First, robust aggregators are as accurate as we are under attack, so our advantage is hiding and verifying updates, not extra robustness to poisoning. Second, the validation gate protects the model at the expense of honest hospitals' privacy, and the zero-knowledge proofs remove that exposure but only for small models. Third, DP on a large model is poor with four hospitals.
+
+Our limitations are these.
+\begin{itemize}
+  \item \textbf{Small data.} The heart-disease data has 920 patients, so test sets are small (230 patients); seed-to-seed variation is significant, and we report standard deviations over 8 to 20 seeds.
+  \item \textbf{Tuning on related data.} Hyper-parameters (rounds, local epochs, model size) were tuned on seeds other than those in the reported results, but on the same underlying patients.
+  \item \textbf{One machine.} All validators and distributed processes run on one laptop, so network delays, real failures and clock drift are untested. Docker files exist but were not run because Docker was not available on our machine.
+  \item \textbf{Auditor trust.} Seeded audits and the blame phase give the auditor a clean or noisy update. The zero-knowledge mode reveals only information about the noise, and the proofs remove the need to trust anyone for the norm bound.
+  \item \textbf{No proof of noise.} There is no zero-knowledge proof that noise was generated correctly, so a dishonest hospital is only caught if it is audited for its contribution.
+  \item \textbf{Passive secure aggregation.} We omit the extra consistency round that protects against a malicious server giving different survivor lists to different hospitals.
+  \item \textbf{Demo-sized cryptography.} The commitment group has 1024 bits, below current recommendations, and the simulation uses seeded blinding factors. A production system should use larger groups and random blinding.
+  \item \textbf{Norm-bounded attacks.} Label flipping within the bound is bounded but not detected.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+We designed a federated learning platform for hospitals that provides both privacy and integrity guarantees. Hospitals learn on their own data, add differential-privacy noise that is shared across all of them, and send masked updates, so the server learns only the sum. A Solidity smart contract keeps each hospital's privacy budget, checks that the aggregate published on the chain is exactly the sum of what hospitals committed to, picks audits at random, checks zero-knowledge norm proofs by their hashes, and slashes dishonest hospitals. The system runs as a simulation, on a local blockchain, on a four-validator BFT network, and as separate processes, and each guarantee is checked by automated tests (66 in total).
+
+On four hospital datasets, distributed DP reached 0.77 accuracy at $\eps=8$ against 0.67 for local DP and 0.82 without privacy. A membership-inference attack fell to chance-level AUC. The server's copy of an update had no similarity to the true one, and secure aggregation produced exactly the same model as no secure aggregation. A poisoning attack that took the undefended model to 0.34 was stopped by our validation gate (0.79) and by zero-knowledge norm proofs, the latter without revealing anything about the hospitals' data. The contract's own check rejected forged or swapped aggregates, the on-chain $\eps$ matched the analytical value within 0.1\%, and the system survived one failed validator and one crashed hospital. Our comparison of the backends showed that the simulated ledger is the right tool for statistical results, while latency, gas and fault tolerance can only be learned from the real chains: the BFT network was about 13.6--17.1$\times$ slower than a single node, and gas grew linearly at about 0.43 million per hospital per round.
+
+Some things did not go as we hoped. Robust aggregators such as Krum and the median are as accurate under attack as our method, so our advantage is in hiding and verifying updates. DP is costly for a large model with four hospitals. Zero-knowledge norm proofs are practical only for small models. Label flipping inside the norm bound goes undetected. We report these limits because we think readers need to see them.
+
+Directions we would like to pursue next:
+\begin{enumerate}
+  \item \textbf{Faster, larger proofs.} Replace our simple range proof with Bulletproofs or a similar compact scheme, and move the commitments to an elliptic-curve group the EVM can check natively.
+  \item \textbf{Proving the noise.} A zero-knowledge proof of Gaussian sampling from a committed seed would remove the audit-only assumption and give the auditor a noise-free view.
+  \item \textbf{Trusted hardware.} A TEE variant that performs the DP step inside an attested enclave, which needs SGX, SEV or similar hardware we did not have.
+  \item \textbf{Real deployment.} Run hospitals on separate machines in containers over a wide-area network, with validators spread across institutions.
+  \item \textbf{Active secure aggregation.} Add the consistency round against a malicious server, and a backup aggregator so a silent server cannot halt training.
+  \item \textbf{Bigger models.} Study record-level DP together with secure aggregation, and better clipping.
+  \item \textbf{Incentives.} Pay hospitals according to a privacy-preserving measure of contribution and test stake-and-slash parameters against rational attackers.
+  \item \textbf{Clinical data.} Evaluate on multi-hospital clinical data with the approval of the participating institutions.
+  %%% ADDITION
+  \item \textbf{Backend parity.} Compare trained weights and detection decisions bit for bit between the simulated ledger and the real chains over many seeds, and extend the cost study to a wide-area QBFT network.
+\end{enumerate}
+
+\section*{Acknowledgment}
+The authors thank their project guide, Dr.\ Meena Belwal, Assistant Professor (Sl.\ Gd.), Department of Computer Science and Engineering, Amrita School of Computing, Bengaluru, for her guidance, encouragement and support throughout this work, and the project panel members and faculty for their suggestions.
+
+% =====================================================================
+\begin{thebibliography}{99}
+
+\bibitem{mcmahan2017}
+H. B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. A. y Arcas,
+``Communication-efficient learning of deep networks from decentralized data,''
+in \emph{Proc. 20th Int. Conf. Artif. Intell. Statist. (AISTATS)}, Fort Lauderdale, FL, USA, 2017, pp. 1273--1282.
+
+\bibitem{manzoor2024}
+H. U. Manzoor, A. Shabbir, A. Chen, D. Flynn, and A. Zoha, ``A survey of security strategies in federated learning: Defending models, data, and privacy,''
+\emph{Future Internet}, vol. 16, no. 10, p. 374, 2024.
+
+\bibitem{carlini2022}
+N. Carlini, S. Chien, M. Nasr, S. Song, A. Terzis, and F. Tram\`er, ``Membership inference attacks from first principles,''
+in \emph{Proc. IEEE Symp. Secur. Privacy (S\&P)}, 2022, pp. 1897--1914.
+
+\bibitem{bai2024}
+L. Bai, H. Hu, Q. Ye, H. Li, L. Wang, and J. Xu, ``Membership inference attacks and defenses in federated learning: A survey,''
+\emph{ACM Comput. Surv.}, vol. 57, no. 4, pp. 1--35, 2024.
+
+\bibitem{xie2024}
+Y. Xie, M. Fang, and N. Z. Gong, ``FedREDefense: Defending against model poisoning attacks for federated learning using model update reconstruction error,''
+in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, 2024.
+
+\bibitem{bonawitz2017}
+K. Bonawitz \emph{et al.}, ``Practical secure aggregation for privacy-preserving machine learning,''
+in \emph{Proc. ACM SIGSAC Conf. Comput. Commun. Secur. (CCS)}, Dallas, TX, USA, 2017, pp. 1175--1191.
+
+\bibitem{abadi2016}
+M. Abadi \emph{et al.}, ``Deep learning with differential privacy,''
+in \emph{Proc. ACM SIGSAC Conf. Comput. Commun. Secur. (CCS)}, Vienna, Austria, 2016, pp. 308--318.
+
+\bibitem{chhetri2023}
+B. Chhetri \emph{et al.}, ``A survey on blockchain-based federated learning and data privacy,'' arXiv:2306.17338, 2023.
+
+\bibitem{burkhalter2021}
+L. Burkhalter \emph{et al.}, ``RoFL: Attestable robustness for secure federated learning,'' arXiv:2107.03311, 2021.
+
+\bibitem{rothblum2023}
+G. Rothblum \emph{et al.}, ``PINE: Efficient norm-bound verification for secret-shared vectors,'' arXiv:2311.10237, 2023.
+
+\bibitem{mironov2017}
+I. Mironov, ``R\'enyi differential privacy,''
+in \emph{Proc. IEEE 30th Comput. Secur. Found. Symp. (CSF)}, 2017, pp. 263--275.
+
+\bibitem{balle2020}
+B. Balle, G. Barthe, M. Gaboardi, J. Hsu, and T. Sato, ``Hypothesis testing interpretations and R\'enyi differential privacy,''
+in \emph{Proc. 23rd Int. Conf. Artif. Intell. Statist. (AISTATS)}, 2020, pp. 2496--2506.
+
+\bibitem{kairouz2021dp}
+P. Kairouz, Z. Liu, and T. Steinke, ``The distributed discrete Gaussian mechanism for federated learning with secure aggregation,''
+in \emph{Proc. 38th Int. Conf. Mach. Learn. (ICML)}, 2021, pp. 5201--5212.
+
+\bibitem{kalapaaking2023}
+A. P. Kalapaaking, I. Khalil, M. S. Rahman, M. Atiquzzaman, X. Yi, and M. Almashor,
+``Blockchain-based federated learning with secure aggregation in trusted execution environment for Internet-of-Things,''
+\emph{IEEE Trans. Ind. Informat.}, vol. 19, no. 2, pp. 1703--1714, 2023.
+
+\bibitem{kasyap2023}
+H. Kasyap and S. Tripathy, ``Privacy-preserving and Byzantine-robust federated learning framework using permissioned blockchain,''
+\emph{Expert Syst. Appl.}, 2023.
+
+\bibitem{jin2023}
+R. Jin, J. Hu, G. Min, and J. Mills, ``Lightweight blockchain-empowered secure and efficient federated edge learning,''
+\emph{IEEE Trans. Comput.}, 2023.
+
+\bibitem{guduri2023}
+M. Guduri, C. Chakraborty, and M. Margala, ``Blockchain-based federated learning technique for privacy preservation and security of smart electronic health records,''
+\emph{IEEE Trans. Consum. Electron.}, 2023.
+
+\bibitem{dechaudhury2024}
+S. De Chaudhury \emph{et al.}, ``Blockchain based secure federated learning with local differential privacy and incentivization,''
+\emph{IEEE Trans. Privacy}, vol. 1, pp. 31--44, 2024.
+
+\bibitem{hussain2024}
+A. Hussain \emph{et al.}, ``Ensuring zero trust IoT data privacy: Differential privacy in blockchain using federated learning,''
+\emph{IEEE Trans. Consum. Electron.}, 2024.
+
+\bibitem{tran2024}
+L. Tran, A. Zachariah, S. Chari, S. Patterson, M. S. I. Khan, and O. Seneviratne,
+``A differentially private blockchain-based approach for vertical federated learning,'' arXiv:2407.07054, 2024.
+
+\bibitem{yang2018}
+M. Yang, A. Margheri, R. Hu, and V. Sassone, ``Differentially private data sharing in a cloud federation with blockchain,''
+\emph{IEEE Cloud Comput.}, vol. 5, no. 6, pp. 69--79, 2018.
+
+\bibitem{wang2023vosa}
+Y. Wang, A. Zhang, S.-L. Wu, and S. Yu, ``VOSA: Verifiable and oblivious secure aggregation for privacy-preserving federated learning,''
+\emph{IEEE Trans. Dependable Secure Comput.}, vol. 20, no. 5, pp. 3601--3616, 2023.
+
+\bibitem{xing2024}
+Z. Xing \emph{et al.}, ``No vandalism: Privacy-preserving and Byzantine-robust federated learning,'' arXiv:2406.01080, 2024.
+
+\bibitem{pedersen1991}
+T. P. Pedersen, ``Non-interactive and information-theoretic secure verifiable secret sharing,''
+in \emph{Advances in Cryptology -- CRYPTO '91}, ser. LNCS, vol. 576. Springer, 1992, pp. 129--140.
+
+\bibitem{blanchard2017}
+P. Blanchard, E. M. El Mhamdi, R. Guerraoui, and J. Stainer, ``Machine learning with adversaries: Byzantine tolerant gradient descent,''
+in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2017, pp. 119--129.
+
+\end{thebibliography}
+
+\end{document}

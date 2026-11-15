@@ -4,6 +4,14 @@
 % ADDITION (Phase 2): three mechanisms that Section~\ref{sec:limits} of the first version listed as missing or failed.
 The first version of Aegis-FL left three problems open: a fixed noise level for all rounds, a behaviour channel that the auditor reads in the clear, and attacks it did not detect (backdoors, strong collusion, forged summaries). This section adds one mechanism for each. Everything below is implemented in the repository and every claim is paired with an experiment in Section~\ref{sec:eval2} or an explicit statement of what is \emph{not} claimed.
 
+\begin{figure}[t]
+\centering
+\figimg{F53_phase2_architecture}{\columnwidth}
+\caption{Phase-2 architecture: adaptive noise schedule driven only by public inputs, secret-shared behaviour monitor across three validators (revealing only crowd aggregates and one score per hospital), the linear-sketch proof, and the audit and ledger path from Phase 1.}
+\label{fig:arch2}
+\end{figure}
+Fig.~\ref{fig:arch2} shows how the Phase-2 components sit on the Phase-1 platform of Fig.~\ref{fig:arch}.
+
 \subsection{Adaptive differential privacy}\label{sec:adp}
 \textbf{Why the accounting is exact.} In every round the hospitals release $\sum_i \mathrm{clip}(x_i)+\mathcal N(0,(z_tC)^2I)$. This is a Gaussian mechanism with sensitivity $C$, hence $(\alpha,\alpha m_t/2)$-R\'enyi DP with $m_t=1/z_t^2$ for every order $\alpha$ \cite{mironov2017}. R\'enyi DP composes by addition, so after $T$ rounds the curve is $\alpha M/2$ with the \emph{mass} $M=\sum_t m_t$, and the $(\eps,\delta)$ bound of Balle et al.\ \cite{balle2020} is a monotone function of $M$ alone. Let $M_{\max}$ be the mass at which this bound equals the target $\eps$ (we invert it numerically). Fixed noise $z_0$ uses $T/z_0^2=M_{\max}$. Consequently:
 \begin{quote}\emph{any schedule with $\sum_t 1/z_t^2\le M_{\max}$ has the same $(\eps,\delta)$ guarantee as fixed noise, at every R\'enyi order.}\end{quote}

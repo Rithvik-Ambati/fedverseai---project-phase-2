@@ -386,15 +386,15 @@ def f53_architecture2():
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     boxes = [(0.01, 0.62, 0.2, 0.3, "Hospitals (i)\ntrain, clip, add DP noise\nschedule noise $z_t$ is public\nshare summary to validators\nprove sketch (ZK)", TEAL),
-             (0.27, 0.62, 0.2, 0.3, "3 validators (semi-honest)\nhold additive / Shamir shares\ncompute crowd mean, variance,\nscore $M_i$ with Beaver triples", NAVY),
-             (0.53, 0.62, 0.2, 0.3, "Auditor\nsees: crowd aggregates, one score\nper hospital, proofs.\nTrust states, audit policy,\nsemantic verification at audit", ORANGE),
+             (0.27, 0.62, 0.2, 0.3, "3 validators (semi-honest)\nhold additive / Shamir shares\ncompute crowd mean,\nvariance,\nscore $M_i$ with Beaver triples", NAVY),
+             (0.53, 0.62, 0.2, 0.3, "Auditor\nsees crowd aggregates,\none score per hospital,\nproofs.\nTrust states, audit policy,\nsemantic verification at audit", ORANGE),
              (0.79, 0.62, 0.2, 0.3, "Ledger / PrivacyLedger\ncommits policy before beacon\nstrict $\\varepsilon$ cap at admission\nstrikes, reputation, ban", RED),
              (0.01, 0.12, 0.3, 0.3, "Server\nsees ONLY the secure-aggregated\nsum. Never a summary, a sketch,\nor an individual update.", GREY),
              (0.37, 0.12, 0.3, 0.3, "Adaptive DP controller (public)\n$z_t$ from round index, remaining\nRDP mass, loss of the released\nmodel on public validation data", PURPLE),
              (0.73, 0.12, 0.26, 0.3, "NOT protected / NOT proved\nbehaviour channel is not DP;\nvalidators are not malicious-secure;\nproof says nothing on benignity", "#555555")]
     for x, y, w, h, t, c in boxes:
         ax.add_patch(plt.Rectangle((x, y), w, h, color=c, alpha=0.95))
-        ax.text(x + w / 2, y + h / 2, t, color="white", ha="center", va="center", fontsize=8.5)
+        ax.text(x + w / 2, y + h / 2, t, color="white", ha="center", va="center", fontsize=7)
     for x0, x1 in ((0.21, 0.27), (0.47, 0.53), (0.73, 0.79)):
         ax.annotate("", xy=(x1, 0.77), xytext=(x0, 0.77), arrowprops=dict(arrowstyle="->", lw=2))
     ax.annotate("", xy=(0.12, 0.42), xytext=(0.12, 0.62), arrowprops=dict(arrowstyle="->", lw=2, color="#444"))

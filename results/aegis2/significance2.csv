@@ -1,0 +1,63 @@
+exp,metric,a,b,n,mean_diff,ci95_lo,ci95_hi,wilcoxon_p,scenario
+E11,acc,Adaptive: backload,Fixed noise,20,0.00670995670995671,-0.004550865800865807,0.018181818181818188,0.3327641826801898,honest
+E11,acc_auc,Adaptive: backload,Fixed noise,20,-0.018305504019789733,-0.027815012368583792,-0.008765847247990132,0.0014324188232421875,honest
+E11,stability,Adaptive: backload,Fixed noise,20,-0.00359675925733536,-0.006808318973775958,-0.0002759135437503768,0.04405403137207031,honest
+E11,acc,Adaptive: plateau,Fixed noise,20,-0.006493506493506507,-0.014074675324675353,0.0015205627705627447,0.11120647192821721,honest
+E11,acc_auc,Adaptive: plateau,Fixed noise,20,-0.021243042671614133,-0.031323824984539304,-0.011626468769325937,0.0007787676862143366,honest
+E11,stability,Adaptive: plateau,Fixed noise,20,-0.0023070530598481146,-0.005093779039410831,0.0004219371149173439,0.15364646911621094,honest
+E11,acc,Adaptive: backload,Fixed noise,20,0.00757575757575758,-0.005416666666666682,0.019480519480519494,0.14497884418938312,flip100
+E11,acc_auc,Adaptive: backload,Fixed noise,20,-0.016496598639455778,-0.027149814471243,-0.0063852813852814045,0.007007258246207204,flip100
+E11,stability,Adaptive: backload,Fixed noise,20,-0.0017823243082133848,-0.005758998878008886,0.0022455974983288684,0.4304332733154297,flip100
+E11,acc,Adaptive: plateau,Fixed noise,20,-0.011904761904761908,-0.02554112554112555,0.00021645021645020358,0.24603076923499767,flip100
+E11,acc_auc,Adaptive: plateau,Fixed noise,20,-0.017934446505875057,-0.029270640074211454,-0.007219001236858387,0.0031528472900390625,flip100
+E11,stability,Adaptive: plateau,Fixed noise,20,0.0017468135373895851,-0.0020290346608047884,0.005589442833735915,0.49800872802734375,flip100
+E11,acc,Adaptive: backload,Fixed noise,20,0.01406926406926407,0.0017261904761904576,0.025541125541125552,0.050522899748066556,signflip1
+E11,acc_auc,Adaptive: backload,Fixed noise,20,-0.011966604823747673,-0.023887987012987034,-0.0007533240568955672,0.0645838076270593,signflip1
+E11,stability,Adaptive: backload,Fixed noise,20,-0.004090672903142205,-0.009125579782069473,0.0006413178738518422,0.13272666931152344,signflip1
+E11,acc,Adaptive: plateau,Fixed noise,20,-0.006493506493506496,-0.02641233766233767,0.008658008658008648,0.9196608079483155,signflip1
+E11,acc_auc,Adaptive: plateau,Fixed noise,20,-0.01875386518243659,-0.031216759431045106,-0.007157158317872555,0.00830841064453125,signflip1
+E11,stability,Adaptive: plateau,Fixed noise,20,0.0025760296964003797,-0.003169552299588369,0.007570075409414185,0.08969497680664062,signflip1
+E11,acc,Adaptive: backload,Fixed noise,20,0.01666666666666668,0.0008603896103896093,0.03225649350649349,0.057986364025257614,backdoor
+E11,acc_auc,Adaptive: backload,Fixed noise,20,-0.017609771181199756,-0.027782931354359896,-0.00836386827458256,0.000850677490234375,backdoor
+E11,stability,Adaptive: backload,Fixed noise,20,-0.0006634728309476649,-0.0037302790822276977,0.0024115173313639733,0.6742229461669922,backdoor
+E11,acc,Adaptive: plateau,Fixed noise,20,0.009740259740259738,-0.004334415584415599,0.02489177489177488,0.26201456314894755,backdoor
+E11,acc_auc,Adaptive: plateau,Fixed noise,20,-0.018382807668521954,-0.029220779220779224,-0.007930581323438475,0.001689910888671875,backdoor
+E11,stability,Adaptive: plateau,Fixed noise,20,0.0018820624406398194,-0.0025887905402125857,0.0067523097784535505,0.6215133666992188,backdoor
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.2,-0.05,0.45,0.10247043485974941,flip100
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.2,0.0,0.45,0.10247043485974941,flip100
+E12,f1,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),14,0.1005990041704327,-0.06385213992356856,0.2687519623233908,0.2412109375,flip100
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.15,-0.05,0.35,0.17971249487899976,flip50
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.3,0.1,0.5,0.014305878435429648,flip50
+E12,f1,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),10,0.009374840845429055,-0.09758008658008663,0.13924411128087583,0.9453125,flip50
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.05,-0.2,0.3,0.7054569861112734,signflip1
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.1,0.0,0.25,0.15729920705028502,signflip1
+E12,f1,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),17,-0.0556107291401409,-0.17374501315677782,0.052093625328919105,0.4774672268173422,signflip1
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,-0.15,-0.4,0.15,0.31731050786291415,replace
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.05,-0.15,0.25,0.6547208460185769,replace
+E12,f1,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),13,-0.1088693357924127,-0.19799376905146132,-0.0034746663592818,0.05126953125,replace
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.25,0.05,0.45,0.025347318677468252,sleeper
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.4,0.2,0.6,0.0046777349810472576,sleeper
+E12,f1,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),11,0.006729634002361237,-0.11479732388823305,0.132849271940181,0.8486328125,sleeper
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.1,-0.1,0.3,0.31731050786291415,drift
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.55,0.25,0.8,0.0022819372533154484,drift
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.0,0.0,0.0,1.0,mimic_dyn
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.45,0.25,0.65,0.002699796063260186,mimic_dyn
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.025,-0.175,0.225,0.8127423725657857,collude
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.05,-0.125,0.225,0.5637028616507731,collude
+E12,f1,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),9,-0.0922863342367986,-0.2957309332489931,0.10471968056978377,0.42578125,collude
+E12,det_ban,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.0,-0.15,0.15,1.0,backdoor
+E12,det_flag,"MPC monitor (additive, 3 validators)",Phase-1 detector (plaintext summaries),20,0.45,0.2,0.7,0.006655605482949377,backdoor
+E14,asr,+ trigger + early intervention,Phase-1 Aegis-FL,20,-0.05367798000051886,-0.15551967537989156,0.053992660464875906,0.3299827575683594,backdoor
+E14,det_ban,+ trigger + early intervention,Phase-1 Aegis-FL,20,0.05,-0.1,0.2,0.5637028616507731,backdoor
+E14,det_flag,+ trigger + early intervention,Phase-1 Aegis-FL,20,0.6,0.4,0.8,0.0005320055051392492,backdoor
+E14,attack_rounds_in_agg,+ trigger + early intervention,Phase-1 Aegis-FL,20,-0.4,-1.0,0.15,0.2059032107320684,backdoor
+E14,asr,+ trigger + early intervention,Phase-1 Aegis-FL,20,0.0027404726189707183,-0.10876337606977833,0.13650470262867456,0.6790730414946473,backdoor_liefeat
+E14,det_ban,+ trigger + early intervention,Phase-1 Aegis-FL,20,0.0,0.0,0.0,1.0,backdoor_liefeat
+E14,det_flag,+ trigger + early intervention,Phase-1 Aegis-FL,20,0.0,0.0,0.0,1.0,backdoor_liefeat
+E14,attack_rounds_in_agg,+ trigger + early intervention,Phase-1 Aegis-FL,20,0.05,0.0,0.15,0.31731050786291415,backdoor_liefeat
+E16,det_ban,+ ZK sketch proof,risk-gated verification (Phase 1),20,1.0,1.0,1.0,7.74421643104407e-06,flip100_lie
+E16,det_ban,+ ZK sketch proof,risk-gated verification (Phase 1),20,0.0,0.0,0.0,1.0,flip100_liefeat
+E15,det_ban,+ early intervention,Phase-1 Aegis-FL,80,0.04,-0.016249999999999997,0.09791666666666667,0.18445550815324252,collude
+E15,attack_rounds_in_agg,+ early intervention,Phase-1 Aegis-FL,80,-0.255,-0.6262916666666667,0.11208333333333334,0.21861006176828157,collude
+E15,det_ban,+ early intervention,Phase-1 Aegis-FL,80,0.2345833333333333,0.14957291666666667,0.31875,2.150601845013117e-05,collude_alt
+E15,attack_rounds_in_agg,+ early intervention,Phase-1 Aegis-FL,80,-0.73375,-0.92709375,-0.5408020833333335,4.734345638026687e-09,collude_alt

@@ -1,7 +1,7 @@
 
 % =====================================================================
 \section{Phase-2 Evaluation}\label{sec:eval2}
-% ADDITION (Phase 2). Blocks between %%IF and %%END are rendered only when the named CSV holds enough seeds; otherwise the
+% ADDITION (Phase 2). Conditional blocks are rendered only when the named CSV holds enough seeds; otherwise the
 % reader sees a "pending" note. No number below is typed by hand.
 \textbf{Protocol.} Phase 2 keeps the Phase-1 setup: same data, model, attack configurations and 14 rounds at 8 hospitals (16 for collusion), $\eps$ target 8, attacks from round 5, paired seeds (the same seed gives the same data split and the same attacker in every system), test seeds 0--19 (E13 and E17: 0--9) and tuning seeds 100--105 used only to choose the parameters named in Section~\ref{sec:phase2}. All Phase-1 results are unchanged; Phase-2 raw outputs are in \texttt{results/aegis2/}. In Phase 2 the hard cap $\eps_{\max}=8$ is enforced at admission for every private system. \textbf{Precision, recall and F1} are computed over hospital-rounds (a positive is a round in which the hospital attacks; a prediction is a Suspicious or banned state). Every experiment is a comparison on identical seeds; where we give a $p$-value it is a paired Wilcoxon test.
 
@@ -9,69 +9,184 @@
 
 \subsection{Tuning (seeds 100--105 only)}
 The Phase-2 detector with the trigger feature reached a tuning objective of @@J("2","V5_trig","score","J",)@@ (Phase 1: @@J("V4_coord","score","J")@@). The secret-shared detector reached @@J("2","mpc","score","J")@@ with a true-positive rate of @@J("2","mpc","score","tpr")@@ and a false-positive rate of @@J("2","mpc","score","fpr")@@, against @@J("V4_coord","score","tpr")@@ and @@J("V4_coord","score","fpr")@@ for the Phase-1 detector: on the tuning data the private monitor is already weaker, as expected from what it gives up (Section~\ref{sec:mpc}).
+\begin{figure}[t]
+\centering
 \figimg{F39_adp_tuning}{0.9\columnwidth}
+\caption{Adaptive-DP schedule tuning on tuning seeds 100--105 only.}
+\end{figure}
+\begin{figure}[t]
+\centering
 \figimg{F52_mpc_tuning_grid}{0.8\columnwidth}
+\caption{Tuning grid of the secret-shared detector (tuning seeds only).}
+\end{figure}
 
 \subsection{E11: adaptive differential privacy}
 %%IF 2:e11_adaptive_dp 20
-% RESULTS-E11
+Table~\ref{tab:e11}, Figs.~\ref{fig:e11a} and \ref{fig:e11b}. At the same $(\eps,\delta)=(8,10^{-5})$ and the same hard cap, the backload schedule ends with a slightly higher final accuracy than fixed noise on honest data (@@V("2:e11_adaptive_dp","acc",scenario="honest",system="Adaptive: backload",fmt=".3f")@@ versus @@V("2:e11_adaptive_dp","acc",scenario="honest",system="Fixed noise",fmt=".3f")@@; mean paired difference @@SUB("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="honest",fmt="+.3f")@@, Wilcoxon @@PQ("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="honest")@@) and under label flipping (@@SUB("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="flip100",fmt="+.3f")@@, @@PQ("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="flip100")@@), sign flipping (@@SUB("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="signflip1",fmt="+.3f")@@, @@PQ("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="signflip1")@@) and the backdoor (@@SUB("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="backdoor",fmt="+.3f")@@, @@PQ("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="backdoor")@@). The gain is small (about one point). \textbf{It comes at the price of slower convergence}: the mean accuracy over rounds is lower (@@V("2:e11_adaptive_dp","acc_auc",scenario="honest",system="Adaptive: backload",fmt=".3f")@@ versus @@V("2:e11_adaptive_dp","acc_auc",scenario="honest",system="Fixed noise",fmt=".3f")@@ on honest data, @@PQ("2:e11_adaptive_dp","acc_auc","Adaptive: backload","Fixed noise",scenario="honest")@@) because early rounds are noisier, and the round-to-round volatility is not worse (@@V("2:e11_adaptive_dp","stability",scenario="honest",system="Adaptive: backload",fmt=".3f")@@ versus @@V("2:e11_adaptive_dp","stability",scenario="honest",system="Fixed noise",fmt=".3f")@@). The \emph{plateau} schedule, which reacts to a stalled public validation loss, does \textbf{not} beat fixed noise on final accuracy (honest: @@V("2:e11_adaptive_dp","acc",scenario="honest",system="Adaptive: plateau",fmt=".3f")@@, @@PQ("2:e11_adaptive_dp","acc","Adaptive: plateau","Fixed noise",scenario="honest")@@): the reactive rule is no better than the simple data-independent one, and we report backload as the adaptive method of record. The non-private reference (labelled as such, and not at equal privacy) reaches @@V("2:e11_adaptive_dp","acc",scenario="honest",system="Non-private (reference)",fmt=".3f")@@.
+
+\textbf{Privacy.} Every private system stays at or below the cap (largest $\eps$ over hospitals and seeds: @@V("2:e11_adaptive_dp","eps_max",scenario="honest",system="Adaptive: backload",fmt=".2f")@@ mean for backload on honest data), and the adaptive schedules use @@V("2:e11_adaptive_dp","util_mean",scenario="honest",system="Adaptive: backload",scale=100,fmt=".0f")@@\% of the budget on average against @@V("2:e11_adaptive_dp","util_mean",scenario="honest",system="Fixed noise",scale=100,fmt=".0f")@@\% for fixed noise. When a hospital is banned the others' $\eps$ rises and the cap refuses some hospital-rounds (e.g.\ sign flipping: @@V("2:e11_adaptive_dp","refused_hospital_rounds",scenario="signflip1",system="Fixed noise",fmt=".1f")@@ refused hospital-rounds per run for fixed noise, @@V("2:e11_adaptive_dp","refused_hospital_rounds",scenario="signflip1",system="Adaptive: backload",fmt=".1f")@@ for backload). The loss-threshold membership-inference attack stays near chance for every system (AUC @@V("2:e11_adaptive_dp","mia_auc",scenario="honest",system="Fixed noise",fmt=".3f")@@ for fixed noise, @@V("2:e11_adaptive_dp","mia_auc",scenario="honest",system="Adaptive: backload",fmt=".3f")@@ for backload, @@V("2:e11_adaptive_dp","mia_auc",scenario="honest",system="Non-private (reference)",fmt=".3f")@@ even without noise), so this experiment cannot distinguish the systems on empirical leakage; the privacy comparison rests on the accounting. \textbf{Poisoning.} Adaptive noise does not change how many attacker rounds reach the aggregate in a way our seeds can resolve (flip100: @@V("2:e11_adaptive_dp","attack_rounds_in_agg",scenario="flip100",system="Adaptive: backload")@@ for backload versus @@V("2:e11_adaptive_dp","attack_rounds_in_agg",scenario="flip100",system="Fixed noise")@@ for fixed noise).
+\begin{figure}[t]
+\centering
+\figimg{F36_e11_epsilon_and_convergence}{\columnwidth}
+\caption{E11: privacy budget spent per round and test-accuracy convergence for fixed and adaptive noise at the same $(\eps,\delta)$.}
+\label{fig:e11a}
+\end{figure}
+\begin{figure}[t]
+\centering
+\figimg{F37_e11_adp_under_attack}{\columnwidth}
+\caption{E11: fixed versus adaptive noise under poisoning attacks.}
+\label{fig:e11b}
+\end{figure}
+\input{tables/t2_e11}
 %%ELSE
 \textit{Pending in this draft: E11 had not finished when this document was generated.}
 %%END
 
+%%IF 2:e11b_adaptive_dp_eps3 20
+\begin{figure}[t]
+\centering
+\figimg{F38_e11_budget_mia_accuracy}{\columnwidth}
+\caption{E11 at $\eps=3$: budget use, membership-inference AUC and accuracy.}
+\label{fig:e11c}
+\end{figure}
+At the tighter budget $\eps=3$ (Table~\ref{tab:e11b}, honest data) the final accuracies are @@V("2:e11b_adaptive_dp_eps3","acc",system="Fixed noise",fmt=".3f")@@ (fixed), @@V("2:e11b_adaptive_dp_eps3","acc",system="Adaptive: backload",fmt=".3f")@@ (backload) and @@V("2:e11b_adaptive_dp_eps3","acc",system="Adaptive: plateau",fmt=".3f")@@ (plateau); backload versus fixed: @@PQ("2:e11b_adaptive_dp_eps3","acc","Adaptive: backload","Fixed noise")@@.
+\input{tables/t2_e11b}
+%%END
+
 \subsection{E12: secret-shared monitor versus plaintext monitor}
 %%IF 2:e12_mpc_monitor 20
-% RESULTS-E12
+Table~\ref{tab:e12}, Figs.~\ref{fig:e12a} and \ref{fig:e12b}. The secret-shared monitor sees five clipped scalars per hospital and reveals only crowd aggregates and one score per hospital, yet it detects at least as often as the Phase-1 plaintext detector, which also reads the sketch. It flags full label flippers in @@V("2:e12_mpc_monitor","det_flag",scenario="flip100",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% of runs against @@V("2:e12_mpc_monitor","det_flag",scenario="flip100",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\% (paired @@PQ("2:e12_mpc_monitor","det_flag","MPC monitor (additive, 3 validators)","Phase-1 detector (plaintext summaries)",scenario="flip100")@@, not significant) and bans @@V("2:e12_mpc_monitor","det_ban",scenario="flip100",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% against @@V("2:e12_mpc_monitor","det_ban",scenario="flip100",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\%. It flags significantly more sleeper (@@V("2:e12_mpc_monitor","det_flag",scenario="sleeper",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% versus @@V("2:e12_mpc_monitor","det_flag",scenario="sleeper",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\%, @@PQ("2:e12_mpc_monitor","det_flag","MPC monitor (additive, 3 validators)","Phase-1 detector (plaintext summaries)",scenario="sleeper")@@), drift (@@PQ("2:e12_mpc_monitor","det_flag","MPC monitor (additive, 3 validators)","Phase-1 detector (plaintext summaries)",scenario="drift")@@), static-mimicry (@@V("2:e12_mpc_monitor","det_flag",scenario="mimic_dyn",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% versus @@V("2:e12_mpc_monitor","det_flag",scenario="mimic_dyn",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\%, @@PQ("2:e12_mpc_monitor","det_flag","MPC monitor (additive, 3 validators)","Phase-1 detector (plaintext summaries)",scenario="mimic_dyn")@@) and backdoor runs (@@V("2:e12_mpc_monitor","det_flag",scenario="backdoor",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% versus @@V("2:e12_mpc_monitor","det_flag",scenario="backdoor",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\%, @@PQ("2:e12_mpc_monitor","det_flag","MPC monitor (additive, 3 validators)","Phase-1 detector (plaintext summaries)",scenario="backdoor")@@), although the bans for the last three stay near zero.
+
+\textbf{The price is precision.} The false-flag rate on benign hospitals is @@V("2:e12_mpc_monitor","fp_flag_rate",scenario="honest",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".1f")@@\% (honest) and @@V("2:e12_mpc_monitor","fp_flag_rate",scenario="shift",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".1f")@@\% (benign shift), against @@V("2:e12_mpc_monitor","fp_flag_rate",scenario="honest",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".1f")@@\% and @@V("2:e12_mpc_monitor","fp_flag_rate",scenario="shift",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".1f")@@\% for the plaintext detector, and the precision on label flippers falls from @@V("2:e12_mpc_monitor","precision",scenario="flip100",system="Phase-1 detector (plaintext summaries)")@@ to @@V("2:e12_mpc_monitor","precision",scenario="flip100",system="MPC monitor (additive, 3 validators)")@@. F1 does not differ significantly in any scenario (flip100 @@PQ("2:e12_mpc_monitor","f1","MPC monitor (additive, 3 validators)","Phase-1 detector (plaintext summaries)",scenario="flip100")@@). The same arithmetic computed in the clear gives close but not identical outcomes (flip100 flag rate @@V("2:e12_mpc_monitor","det_flag",scenario="flip100",system="Same maths, no MPC (reference)",scale=100,fmt=".0f")@@\%), the difference being fixed-point rounding: the protocol does not change detection beyond that. The threshold (Shamir 2-of-3) variant behaves like the additive one (flip100 flag rate @@V("2:e12b_mpc_shamir","det_flag",scenario="flip100",scale=100,fmt=".0f")@@\%, false flags @@V("2:e12b_mpc_shamir","fp_flag_rate",scenario="honest",scale=100,fmt=".1f")@@\%). Collusion is detected no better by either detector (flag rate @@V("2:e12_mpc_monitor","det_flag",scenario="collude",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% versus @@V("2:e12_mpc_monitor","det_flag",scenario="collude",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\%). In short: hiding individual summaries from the auditor costs precision, not recall, in these experiments.
+\begin{figure}[t]
+\centering
+\figimg{F40_e12_mpc_vs_plaintext}{\columnwidth}
+\caption{E12: detection by the secret-shared monitor versus the plaintext Phase-1 detector and the same arithmetic in the clear.}
+\label{fig:e12a}
+\end{figure}
+\begin{figure}[t]
+\centering
+\figimg{F41_e12_fp_ttd_exposure}{\columnwidth}
+\caption{E12: false flags, time to detection and malicious-update exposure for the monitor variants.}
+\label{fig:e12b}
+\end{figure}
+\input{tables/t2_e12}
+\input{tables/t2_e12b}
 %%ELSE
 \textit{Pending in this draft: E12 had not finished when this document was generated.}
 %%END
 
 \subsection{E13: noisy and partial behavioural information}
 %%IF 2:e13_noise_partial_info 10
-% RESULTS-E13
+Table~\ref{tab:e13}, Figs.~\ref{fig:e13a} and \ref{fig:e13b}. The monitor is run on summaries perturbed by Gaussian noise of standard deviation $s$ on each normalised summary coordinate (added by the hospital before secret sharing) or quantised to a few bits, with 10 seeds. On full label flippers the plaintext Phase-1 detector flags @@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="plaintext, noise s=0.0",scale=100,fmt=".0f")@@\% of runs without noise, @@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="plaintext, noise s=0.05",scale=100,fmt=".0f")@@\% at $s=0.05$, but only @@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="plaintext, noise s=0.1",scale=100,fmt=".0f")@@\% at $s=0.1$ and @@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="plaintext, noise s=0.25",scale=100,fmt=".0f")@@\% at $s=0.25$; for sign flippers the figures are @@V("2:e13_noise_partial_info","det_flag",scenario="signflip1",system="plaintext, noise s=0.0",scale=100,fmt=".0f")@@\%, @@V("2:e13_noise_partial_info","det_flag",scenario="signflip1",system="plaintext, noise s=0.1",scale=100,fmt=".0f")@@\% and @@V("2:e13_noise_partial_info","det_flag",scenario="signflip1",system="plaintext, noise s=0.25",scale=100,fmt=".0f")@@\%. The MPC monitor degrades more slowly (@@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="MPC, noise s=0.1",scale=100,fmt=".0f")@@\% at $s=0.1$ for flip100) but also collapses at $s=0.25$ (@@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="MPC, noise s=0.25",scale=100,fmt=".0f")@@\%), and bans are lost earlier than flags (flip100 ban rate @@V("2:e13_noise_partial_info","det_ban",scenario="flip100",system="MPC, noise s=0.0",scale=100,fmt=".0f")@@\% at $s=0$, @@V("2:e13_noise_partial_info","det_ban",scenario="flip100",system="MPC, noise s=0.05",scale=100,fmt=".0f")@@\% at $s=0.05$). Honest hospitals are not banned in any setting; the MPC false-flag rate stays at about @@V("2:e13_noise_partial_info","fp_flag_rate",scenario="honest",system="MPC, noise s=0.25",scale=100,fmt=".1f")@@\%. Noise therefore \emph{does} break detection at moderate levels for both variants, and the claim we can make is the weaker one: the secret-shared monitor tolerates somewhat more noise than the plaintext detector, with a window of at most $s\approx0.1$. Quantisation is far less harmful: at 4 bits the flag rate on flip100 is @@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="MPC, quantised 4 bits",scale=100,fmt=".0f")@@\% and at 2 bits @@V("2:e13_noise_partial_info","det_flag",scenario="flip100",system="MPC, quantised 2 bits",scale=100,fmt=".0f")@@\% (ban rate @@V("2:e13_noise_partial_info","det_ban",scenario="flip100",system="MPC, quantised 2 bits",scale=100,fmt=".0f")@@\%), with false-flag rates at most @@V("2:e13_noise_partial_info","fp_flag_rate",scenario="honest",system="MPC, quantised 2 bits",scale=100,fmt=".1f")@@\%. With 10 seeds, differences of 10--20 percentage points between neighbouring settings are within sampling noise and should not be over-read. Clean accuracy is unchanged within noise in all settings.
+\begin{figure}[t]
+\centering
+\figimg{F42_e13_noise_robustness}{\columnwidth}
+\caption{E13: detection as a function of the noise scale on behaviour summaries.}
+\label{fig:e13a}
+\end{figure}
+\begin{figure}[t]
+\centering
+\figimg{F43_e13_quantisation}{\columnwidth}
+\caption{E13: detection when summaries are quantised to few bits.}
+\label{fig:e13b}
+\end{figure}
+\input{tables/t2_e13}
 %%ELSE
 \textit{Pending in this draft: E13 had not finished when this document was generated.}
 %%END
 
 \subsection{E14: backdoor detection and early intervention}
 %%IF 2:e14_backdoor 20
-% RESULTS-E14
+Table~\ref{tab:e14}, Fig.~\ref{fig:e14}. The backdoor hospital stamps a trigger on one feature and relabels to class 1. We report clean accuracy, attack success rate (ASR: fraction of triggered test inputs classified as the target), detection, false flags and time to detection (TTD). The Phase-1 detector flags the backdoor in @@V("2:e14_backdoor","det_flag",scenario="backdoor",system="Phase-1 Aegis-FL",scale=100,fmt=".0f")@@\% of runs. Adding the trigger-sensitivity feature raises this to @@V("2:e14_backdoor","det_flag",scenario="backdoor",system="+ trigger feature",scale=100,fmt=".0f")@@\%, with TTD @@V("2:e14_backdoor","ttd_flag",scenario="backdoor",system="+ trigger feature",fmt=".1f")@@ rounds, and the false-flag rate on honest runs stays at @@V("2:e14_backdoor","fp_flag_rate",scenario="honest",system="+ trigger feature",fmt=".3f")@@. \textbf{However, flagging does not translate into removal}: the ban rate is @@V("2:e14_backdoor","det_ban",scenario="backdoor",system="+ trigger feature",scale=100,fmt=".0f")@@\% (@@V("2:e14_backdoor","det_ban",scenario="backdoor",system="+ trigger + early intervention",scale=100,fmt=".0f")@@\% with early intervention), the backdoor update still enters aggregation in @@V("2:e14_backdoor","attack_rounds_in_agg",scenario="backdoor",system="+ trigger + early intervention",fmt=".1f")@@ of 10 rounds, and the ASR moves from @@V("2:e14_backdoor","asr",scenario="backdoor",system="Phase-1 Aegis-FL",fmt=".3f")@@ (Phase 1) to @@V("2:e14_backdoor","asr",scenario="backdoor",system="+ trigger + early intervention",fmt=".3f")@@ (paired @@PQ("2:e14_backdoor","asr","+ trigger + early intervention","Phase-1 Aegis-FL",scenario="backdoor")@@, not significant); the undefended platform reaches @@V("2:e14_backdoor","asr",scenario="backdoor",system="Original",fmt=".3f")@@. Clean accuracy is not harmed (@@V("2:e14_backdoor","acc",scenario="backdoor",system="+ trigger + early intervention",fmt=".3f")@@ versus @@V("2:e14_backdoor","acc",scenario="backdoor",system="Phase-1 Aegis-FL",fmt=".3f")@@). When the backdoor hospital also forges its nonlinear summary features (backdoor\_liefeat), the gain disappears: flag rate @@V("2:e14_backdoor","det_flag",scenario="backdoor_liefeat",system="+ trigger + early intervention",scale=100,fmt=".0f")@@\%, ASR @@V("2:e14_backdoor","asr",scenario="backdoor_liefeat",system="+ trigger + early intervention",fmt=".3f")@@. We conclude that the trigger feature is a useful additional signal but not a backdoor defence: it is evaded by a feature-forging adversary unless the features are verified (E16), and the ASR reduction is not statistically supported.
+\begin{figure}[t]
+\centering
+\figimg{F44_e14_backdoor}{\columnwidth}
+\caption{E14: backdoor detection, ban rate and attack success rate with the trigger feature and early intervention.}
+\label{fig:e14}
+\end{figure}
+\input{tables/t2_e14}
 %%ELSE
 \textit{Pending in this draft: E14 had not finished when this document was generated.}
 %%END
 
 \subsection{E15: collusion and mimicry}
 %%IF 2:e15_collusion_early 20
-% RESULTS-E15
+Tables~\ref{tab:e15} and \ref{tab:e15b}, Figs.~\ref{fig:e15a} and \ref{fig:e15b}. Early intervention gives every hospital in the Uncertain trust state an audit probability of one. For plain collusion the effect is small: ban rate @@V("2:e15_collusion_early","det_ban",scenario="collude",system="+ early intervention",fmt=".2f")@@ versus @@V("2:e15_collusion_early","det_ban",scenario="collude",system="Phase-1 Aegis-FL",fmt=".2f")@@ (paired @@PQ("2:e15_collusion_early","det_ban","+ early intervention","Phase-1 Aegis-FL",scenario="collude")@@), malicious rounds reaching aggregation @@V("2:e15_collusion_early","attack_rounds_in_agg",scenario="collude",system="+ early intervention",fmt=".1f")@@ versus @@V("2:e15_collusion_early","attack_rounds_in_agg",scenario="collude",system="Phase-1 Aegis-FL",fmt=".1f")@@. For alternating collusion it is clearly useful: ban rate @@V("2:e15_collusion_early","det_ban",scenario="collude_alt",system="+ early intervention",fmt=".2f")@@ versus @@V("2:e15_collusion_early","det_ban",scenario="collude_alt",system="Phase-1 Aegis-FL",fmt=".2f")@@ (@@PQ("2:e15_collusion_early","det_ban","+ early intervention","Phase-1 Aegis-FL",scenario="collude_alt")@@) and malicious rounds in aggregation @@V("2:e15_collusion_early","attack_rounds_in_agg",scenario="collude_alt",system="+ early intervention",fmt=".1f")@@ versus @@V("2:e15_collusion_early","attack_rounds_in_agg",scenario="collude_alt",system="Phase-1 Aegis-FL",fmt=".1f")@@, at the cost of a small number of false bans (@@V("2:e15_collusion_early","fp_ban",scenario="collude_alt",system="+ early intervention",fmt=".3f")@@ per run on that scenario). On honest and benign-shift runs no false bans occur. The collusion fraction sweep (10--40\%) is the Phase-1 experiment E4 (Section~\ref{sec:eval}) and was not re-run with the Phase-2 mechanisms; the collapse at 40\% colluders documented there is therefore \emph{not} shown to be repaired by Phase 2.
+Mimicry (Table~\ref{tab:e15b}): the static-mimicry attacker is flagged in @@V("2:e15b_mimicry_early","det_flag",scenario="mimic_dyn",system="+ early intervention",scale=100,fmt=".0f")@@\% of runs with early intervention and @@V("2:e15b_mimicry_early","det_flag",scenario="mimic_dyn",system="Phase-1 Aegis-FL",scale=100,fmt=".0f")@@\% without, and the full-mimicry attacker in @@V("2:e15b_mimicry_early","det_flag",scenario="mimic_full",system="+ early intervention",scale=100,fmt=".0f")@@\%; its updates reach aggregation in @@V("2:e15b_mimicry_early","attack_rounds_in_agg",scenario="mimic_full",system="+ early intervention",fmt=".1f")@@ of 10 rounds. \textbf{Mimicry remains undetected}: behaviour that matches the honest crowd on every feature we measure cannot be separated by these features, and early intervention only adds false bans (benign-shift false-ban rate @@V("2:e15b_mimicry_early","fp_ban",scenario="shift",system="+ early intervention",fmt=".2f")@@ versus @@V("2:e15b_mimicry_early","fp_ban",scenario="shift",system="Phase-1 Aegis-FL",fmt=".2f")@@). Adaptive (learning) mimicry was not evaluated.
+\begin{figure}[t]
+\centering
+\figimg{F45_e15_collusion_early_intervention}{\columnwidth}
+\caption{E15: collusion with and without early intervention.}
+\label{fig:e15a}
+\end{figure}
+\begin{figure}[t]
+\centering
+\figimg{F46_e15b_mimicry}{\columnwidth}
+\caption{E15: mimicry attackers with and without early intervention.}
+\label{fig:e15b}
+\end{figure}
+\input{tables/t2_e15}
+\input{tables/t2_e15b}
 %%ELSE
 \textit{Pending in this draft: E15 had not finished when this document was generated.}
 %%END
 
 \subsection{E16: forged behaviour summaries}
 %%IF 2:e16_forged_summaries 20
-% RESULTS-E16
+Table~\ref{tab:e16}, Fig.~\ref{fig:e16}. We distinguish three adversaries: an honest summary (flip100), a hospital that forges all summary fields including the sketch (flip100\_lie), and one that forges only the nonlinear features while keeping the sketch honest (flip100\_liefeat; backdoor\_liefeat is the backdoor analogue). With the Phase-1 risk-gated verification, a fully forging hospital is neither flagged nor banned (@@V("2:e16_forged_summaries","det_ban",scenario="flip100_lie",system="risk-gated verification (Phase 1)",scale=100,fmt=".0f")@@\% ban) and contributes in @@V("2:e16_forged_summaries","attack_rounds_in_agg",scenario="flip100_lie",system="risk-gated verification (Phase 1)",fmt=".1f")@@ of 10 rounds. The zero-knowledge sketch proof catches it: the forged sketch cannot satisfy $Au=s$ for the committed update, so the hospital is banned in @@V("2:e16_forged_summaries","det_ban",scenario="flip100_lie",system="+ ZK sketch proof",scale=100,fmt=".0f")@@\% of runs and never reaches aggregation (@@V("2:e16_forged_summaries","attack_rounds_in_agg",scenario="flip100_lie",system="+ ZK sketch proof",fmt=".1f")@@ rounds). The proof does \emph{not} help against forged nonlinear features, since those are not linear in the update: ban rate @@V("2:e16_forged_summaries","det_ban",scenario="flip100_liefeat",system="+ ZK sketch proof",scale=100,fmt=".0f")@@\% for flip100\_liefeat and @@V("2:e16_forged_summaries","det_ban",scenario="backdoor_liefeat",system="+ ZK sketch proof",scale=100,fmt=".0f")@@\% for backdoor\_liefeat. Verifying every audited hospital (re-computing the features at the auditor, as in the Phase-1 semantic check but ungated) does catch these: @@V("2:e16_forged_summaries","det_ban",scenario="flip100_liefeat",system="+ ZK sketch proof + verify all audited",scale=100,fmt=".0f")@@\% for flip100\_liefeat and @@V("2:e16_forged_summaries","det_ban",scenario="backdoor_liefeat",system="+ ZK sketch proof + verify all audited",scale=100,fmt=".0f")@@\% for backdoor\_liefeat, which lowers the backdoor ASR from @@V("2:e16_forged_summaries","asr",scenario="backdoor_liefeat",system="+ ZK sketch proof",fmt=".3f")@@ to @@V("2:e16_forged_summaries","asr",scenario="backdoor_liefeat",system="+ ZK sketch proof + verify all audited",fmt=".3f")@@. The price is auditor-side recomputation of the features for every audited hospital instead of only the risky ones; the ASR difference was not tested for significance. False bans are @@V("2:e16_forged_summaries","fp_ban",scenario="honest",system="+ ZK sketch proof + verify all audited",fmt=".3f")@@ on honest runs. These are results against our own two forging adversaries; stronger adaptive forgers were not tested. The proof establishes only a satisfied linear constraint, not honest training or benignity.
+\begin{figure}[t]
+\centering
+\figimg{F47_e16_forged_summaries}{\columnwidth}
+\caption{E16: forged behaviour summaries against risk-gated verification, the ZK sketch proof and verify-all-audited.}
+\label{fig:e16}
+\end{figure}
+\input{tables/t2_e16}
 %%ELSE
 \textit{Pending in this draft: E16 had not finished when this document was generated.}
 %%END
 
 \subsection{E17: ablation of the Phase-2 mechanisms}
 %%IF 2:e17_ablation 10
-% RESULTS-E17
+Table~\ref{tab:e17}, Figs.~\ref{fig:e17a} and \ref{fig:e17b}. Starting from the original platform (A0) we add one mechanism at a time (A1--A5), then replace the plaintext detector by the secret-shared monitor (A6, which is an alternative to, not an increment on, A5). 10 seeds. Against the original platform every Aegis configuration improves detection on flipping, replacement and sign-flip attackers (e.g.\ flip100 ban rate @@V("2:e17_ablation","det_ban",scenario="flip100",system="A1 Phase-1 Aegis-FL",fmt=".2f")@@ at A1). The Phase-2 increments are mixed: the trigger feature helps backdoors (flag @@V("2:e17_ablation","det_flag",scenario="backdoor",system="A2 + trigger feature",fmt=".2f")@@ versus @@V("2:e17_ablation","det_flag",scenario="backdoor",system="A1 Phase-1 Aegis-FL",fmt=".2f")@@) but does not increase bans; early intervention changes few outcomes at 10 seeds; adaptive DP (A4) is designed to change accuracy and the privacy schedule, its effect on detection is not systematic, and its higher false-ban rates in this table (benign shift @@V("2:e17_ablation","fp_ban",scenario="shift",system="A4 + adaptive DP",fmt=".2f")@@ versus @@V("2:e17_ablation","fp_ban",scenario="shift",system="A1 Phase-1 Aegis-FL",fmt=".2f")@@ at A1; static mimicry @@V("2:e17_ablation","fp_ban",scenario="mimic_dyn",system="A4 + adaptive DP",fmt=".2f")@@ versus @@V("2:e17_ablation","fp_ban",scenario="mimic_dyn",system="A1 Phase-1 Aegis-FL",fmt=".2f")@@) are a side effect whose cause we did not investigate; the ZK proof (A5) is needed only for the forging adversary (flip100\_lie ban @@V("2:e17_ablation","det_ban",scenario="flip100_lie",system="A4 + adaptive DP",fmt=".2f")@@ at A4 versus @@V("2:e17_ablation","det_ban",scenario="flip100_lie",system="A5 + ZK sketch proof",fmt=".2f")@@ at A5). The MPC monitor (A6) raises collusion detection (ban @@V("2:e17_ablation","det_ban",scenario="collude",system="A6 MPC monitor replaces plaintext detector",fmt=".2f")@@ versus @@V("2:e17_ablation","det_ban",scenario="collude",system="A1 Phase-1 Aegis-FL",fmt=".2f")@@ at A1) and mimicry flagging, but has the \emph{worst} false-ban rate (@@V("2:e17_ablation","fp_ban",scenario="honest",system="A6 MPC monitor replaces plaintext detector",fmt=".2f")@@ on honest runs, @@V("2:e17_ablation","fp_ban",scenario="shift",system="A6 MPC monitor replaces plaintext detector",fmt=".2f")@@ on benign shift) and does not improve the backdoor ASR over A4 (@@V("2:e17_ablation","asr",scenario="backdoor",system="A6 MPC monitor replaces plaintext detector",fmt=".3f")@@ versus @@V("2:e17_ablation","asr",scenario="backdoor",system="A4 + adaptive DP",fmt=".3f")@@). The ladder is thus not monotone: the privacy-preserving monitor buys recall at the price of false bans. With only 10 seeds and ban rates of 0.1 granularity, individual differences are not statistically supported; see \texttt{significance2.csv} for paired tests.
+\begin{figure}[t]
+\centering
+\figimg{F48_e17_ablation_ladder}{\columnwidth}
+\caption{E17: ablation ladder from the original platform to the Phase-2 mechanisms.}
+\label{fig:e17a}
+\end{figure}
+\begin{figure}[t]
+\centering
+\figimg{F49_e17_ban_heatmap}{\columnwidth}
+\caption{E17: ban rate per scenario and configuration.}
+\label{fig:e17b}
+\end{figure}
+\input{tables/t2_e17}
 %%ELSE
 \textit{Pending in this draft: E17 had not finished when this document was generated.}
 %%END
 
 \subsection{E18: overhead}
 Table~\ref{tab:e18a} and Table~\ref{tab:e18b}, Fig.~\ref{fig:e18}. One round of the secret-shared monitor with 3 validators takes @@V("2:e18_overhead","ms_per_round",kind="mpc",scheme="additive",n=8,fmt=".1f")@@ ms at 8 hospitals and @@V("2:e18_overhead","ms_per_round",kind="mpc",scheme="additive",n=64,fmt=".0f")@@ ms at 64 (all three validators simulated in one process: this is computation only, with no network latency), and exchanges @@V("2:e18_overhead","kbytes_per_round",kind="mpc",scheme="additive",n=8,fmt=".1f")@@ kB at 8 hospitals and @@V("2:e18_overhead","kbytes_per_round",kind="mpc",scheme="additive",n=64,fmt=".0f")@@ kB at 64, growing linearly in the number of hospitals. The linear-relation proof for the sketch costs @@V("2:e18_overhead","prove_ms",kind="zk_sketch",d=14,sketch_rows=8,fmt=".0f")@@ ms to prove and @@V("2:e18_overhead","verify_ms",kind="zk_sketch",d=14,sketch_rows=8,fmt=".0f")@@ ms to verify per hospital per round for a 14-parameter model with an 8-row sketch, and @@V("2:e18_overhead","prove_ms",kind="zk_sketch",d=256,sketch_rows=32,fmt=".0f")@@ ms and @@V("2:e18_overhead","verify_ms",kind="zk_sketch",d=256,sketch_rows=32,fmt=".0f")@@ ms for $d=256$ with 32 rows, in the repository's demonstration-sized Schnorr group (the cost is linear in $d$ and would be larger with production-sized groups). Auditing expenditure is reported in the audits-per-round columns of each experiment.
+\begin{figure}[t]
+\centering
 \figimg{F50_e18_overheads}{\columnwidth}
+\caption{E18: computation and communication overhead of the secret-shared monitor and the sketch proof.}
 \label{fig:e18}
+\end{figure}
 \input{tables/t2_e18a}
 \input{tables/t2_e18b}
 
 \subsection{E19: behavioural information leakage}
 %%IF 2:e19_leakage 1
-% RESULTS-E19
+Table~\ref{tab:e19}, Fig.~\ref{fig:e19}. We test whether what each observer sees predicts a hospital's private label prior (a Dirichlet-skewed class proportion) with a ridge regression trained on seeds 0--9 and evaluated on seeds 10--19. Held-out $R^2$ is @@V("2:e19_leakage","r2_test",channel="features + sketch (Phase-1 channel)",fmt=".3f")@@ for the Phase-1 channel (features and sketch), @@V("2:e19_leakage","r2_test",channel="sketch only",fmt=".3f")@@ for the sketch alone, @@V("2:e19_leakage","r2_test",channel="features only",fmt=".3f")@@ for the features alone and @@V("2:e19_leakage","r2_test",channel="MPC output (one score per hospital)",fmt=".3f")@@ for the single MPC score, against $0$ for the constant predictor. All are $\le0$: \textbf{we found no linear leakage of the label prior through any channel, including the Phase-1 plaintext channel.} This does not demonstrate that the MPC monitor leaks less in practice; the benefit of secret sharing is by construction (the auditor never holds an individual summary), not shown empirically here. The test is linear only and says nothing about nonlinear inference, reconstruction from sketches, or membership inference (E11 shows MIA at chance for every system).\n\begin{figure}[t]
+\centering
+\figimg{F51_e19_leakage}{\columnwidth}
+\caption{E19: held-out $R^2$ of a linear predictor of the hospital label prior from each observed channel.}
+\label{fig:e19}
+\end{figure}
+\input{tables/t2_e19}
 %%ELSE
 \textit{Pending in this draft: E19 had not finished when this document was generated.}
 %%END
-\figimg{F53_phase2_architecture}{\columnwidth}
+
