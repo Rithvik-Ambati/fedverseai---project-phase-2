@@ -13,9 +13,18 @@ OUT = os.path.join(ROOT, "paper", "tables")
 os.makedirs(OUT, exist_ok=True)
 
 
+NEED = {"e13_noise_partial_info": 10, "e17_ablation": 10}      # seeds required before a table is built (default 20)
+
+
 def load(name):
+    """Return the CSV only if it holds the full set of test seeds (smoke-test runs with 2 seeds are ignored)."""
     p = os.path.join(R, name + ".csv")
-    return pd.read_csv(p) if os.path.exists(p) else None
+    if not os.path.exists(p):
+        return None
+    d = pd.read_csv(p)
+    if "seed" in d.columns and d.seed.nunique() < NEED.get(name, 20):
+        return None
+    return d
 
 
 def pm(x, d=2):

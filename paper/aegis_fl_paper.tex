@@ -54,7 +54,7 @@ Amrita Vishwa Vidyapeetham, India}
 % =====================================================================
 \begin{abstract}
 % ADDITION: new abstract for the extension
-A federated learning platform that combines secure aggregation, differential privacy, commitments, zero-knowledge norm proofs and a smart contract can prove that an update respects a norm bound, but a bound is not benignity: a hospital that flips labels while staying inside the bound is invisible to every check in the base platform. We add Aegis-FL, a behavioural layer that runs next to the cryptographic one. Each hospital claims a small summary of how its update behaves; an auditor compares each hospital with its own quarantined history \emph{and} with a robust cross-hospital reference, so that a hospital that was always different is not suspicious by itself; a three-state trust machine turns risk into verification, not punishment; an audit controller spends a fixed audit budget where risk is highest; and a contract extension commits the policy before the round's randomness exists and checks that the controller respected its bounds. The server still sees only the aggregate, and we state exactly which assumptions the behaviour channel adds. On UCI Heart Disease split into 8 to 32 hospitals (n=20 test seeds, separate tuning seeds), Aegis-FL bans 35\% of full label-flippers where the base platform bans 0\%, at a cost of 0.3\% false flags on honest hospitals. We also report what does not work: accuracy under a single attacker does not improve significantly, stealthy and backdoor attackers are only partly caught, and protecting the behaviour channel with differential privacy costs detection.
+A federated learning platform that combines secure aggregation, differential privacy, commitments, zero-knowledge norm proofs and a smart contract can prove that an update respects a norm bound, but a bound is not benignity: a hospital that flips labels while staying inside the bound is invisible to every check in the base platform. We add Aegis-FL, a behavioural layer that runs next to the cryptographic one. Each hospital claims a small summary of how its update behaves; an auditor compares each hospital with its own quarantined history \emph{and} with a robust cross-hospital reference, so that a hospital that was always different is not suspicious by itself; a three-state trust machine turns risk into verification, not punishment; an audit controller spends a fixed audit budget where risk is highest; and a contract extension commits the policy before the round's randomness exists and checks that the controller respected its bounds. The server still sees only the aggregate, and we state exactly which assumptions the behaviour channel adds. On UCI Heart Disease split into 8 to 32 hospitals (n=20 test seeds, separate tuning seeds), Aegis-FL bans 35\% of full label-flippers where the base platform bans 0\%, at a cost of 0.3\% false flags on honest hospitals. We also report what does not work: accuracy under a single attacker does not improve significantly, stealthy and backdoor attackers are only partly caught, and protecting the behaviour channel with differential privacy costs detection. A second phase (Section~\ref{sec:phase2}) adds an adaptive noise schedule with the same $(\eps,\delta)$ guarantee as fixed noise by construction, a secret-shared behaviour monitor with a stated leakage, a linear-relation proof for forged sketches, a backdoor-trigger feature and early intervention; only experiments that had finished when this document was generated report numbers.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -77,6 +77,7 @@ We make the following contributions, each checked against the related work of Se
   \item \textbf{A heterogeneity-adjusted detector with quarantined baselines.} Hospital-specific EWMA baselines whose update is frozen while the hospital is not trusted, offsets against a robust crowd reference, and a coordination score for colluders (Section~\ref{sec:detector}).
   \item \textbf{Trust states that trigger verification, not punishment, and a budgeted audit controller.} Uncertain hospitals get extra verification; suspicious ones are verified with probability one; a ban needs two confirmed semantic failures, or a forged summary (Section~\ref{sec:trust}).
   \item \textbf{A contract extension} that commits the audit policy before the beacon exists and lets anyone check that the controller respected its probability bounds, its budget and the privacy budget. It proves constraint compliance, not that the risk assessment was right (Section~\ref{sec:contract}).
+  \item \textbf{Phase 2: adaptive privacy and private monitoring} (Section~\ref{sec:phase2}): an adaptive noise schedule whose $(\eps,\delta)$ guarantee equals that of fixed noise by construction, a secret-shared version of the behaviour monitor with an explicit statement of what is revealed, a zero-knowledge proof for the linear part of a summary, a backdoor-trigger feature and early intervention. Results are in Section~\ref{sec:eval2}.
   \item \textbf{An evaluation} with ten experiments, an ablation ladder, paired significance tests, and baselines (Krum, Multi-Krum, median, trimmed mean, FLTrust) on the same attacks, including negative results (Section~\ref{sec:eval}).
 \end{enumerate}
 
@@ -89,9 +90,9 @@ We make the following contributions, each checked against the related work of Se
 
 \textbf{Adaptive trust and verifiable robustness.} Palit \cite{palit2025trust} treats the defence as a sequential decision problem and uses a trust-aware Deep Q-Network to update client trust and choose aggregation; Lesaignoux et al.\ \cite{lesaignoux2026verifiable} make cosine-similarity-based outlier exclusion publicly verifiable with commitments and zero-knowledge proofs. Both are close in spirit to the trust and verifiability parts of this paper. We did not re-implement either: we cite them qualitatively and make no numerical comparison. Our setting differs in three ways that we can state precisely: detection is built around per-hospital quarantined baselines and a cross-hospital offset (cross-silo heterogeneity), the trust layer drives \emph{audit probabilities} rather than aggregation weights, and the policy is committed on chain before the round's randomness.
 
-\textbf{Adaptive privacy spending.} Kiani et al.\ \cite{kiani2025time} show that spending the privacy budget unevenly over rounds improves utility. We discuss a time-adaptive noise schedule as future work in Section~\ref{sec:limits}; it is \emph{not} part of this paper's results.
+\textbf{Adaptive privacy spending.} Kiani et al.\ \cite{kiani2025time} show that spending the privacy budget unevenly over rounds improves utility. Section~\ref{sec:adp} implements a simple schedule of this kind, with an exact accounting argument, and Section~\ref{sec:eval2} evaluates it; it is our own schedule, not their algorithm.
 
-\textbf{Names we could not verify.} Our literature search for FLAURA, FedSentinel, BPFLH and BRAFed returned no matching paper, so we neither describe nor compare with them.
+\textbf{Other named systems.} A search for FLAURA located one paper under that name, an adaptive trust-evaluation and representation-based robust aggregation framework against poisoning in \textit{Scientific Reports} \cite{flaura2026}; the publisher and PubMed Central pages were not accessible to us, so we know it only from its title and search-result summary, we list no authors, and we neither describe its mechanism further nor compare with it. FedDefender \cite{gill2023feddefender} (neuron-activation differential testing against backdoors) is the paper at the arXiv identifier we first associated with ``Sentinel''; we found no paper called FedSentinel. For BPFLH and BRAFed we found no paper under those names (the nearest are BPFISH \cite{singh2022bpfish} and other blockchain-FL robustness papers we did not read). None of these systems has code that we could obtain and run, so \emph{no numerical comparison with any of them is made in this paper}; comparison with Palit and Lesaignoux et al.\ is likewise qualitative.
 
 % =====================================================================
 \section{The Base Platform}\label{sec:base}
@@ -287,6 +288,137 @@ Table~\ref{tab:e9}, Fig.~\ref{fig:e9}. \textbf{Protecting the behaviour channel 
 Table~\ref{tab:e10}. A hospital that flips labels \emph{and} forges a benign-looking summary is never banned when only risk-gated hospitals are verified (ban 0\%), because the forged summary keeps its risk low. If every audited hospital is verified, the forger is banned in 95\% of runs. The unforged attacker is banned later with universal verification (4.4 versus 3.3 rounds). Verification scope is thus a real design trade-off, and the main configuration (risk-gated) is vulnerable to forged summaries.
 \input{tables/t_e10}
 
+
+
+% =====================================================================
+\section{Phase 2: Adaptive Privacy and Private Monitoring}\label{sec:phase2}
+% ADDITION (Phase 2): three mechanisms that Section~\ref{sec:limits} of the first version listed as missing or failed.
+The first version of Aegis-FL left three problems open: a fixed noise level for all rounds, a behaviour channel that the auditor reads in the clear, and attacks it did not detect (backdoors, strong collusion, forged summaries). This section adds one mechanism for each. Everything below is implemented in the repository and every claim is paired with an experiment in Section~\ref{sec:eval2} or an explicit statement of what is \emph{not} claimed.
+
+\subsection{Adaptive differential privacy}\label{sec:adp}
+\textbf{Why the accounting is exact.} In every round the hospitals release $\sum_i \mathrm{clip}(x_i)+\mathcal N(0,(z_tC)^2I)$. This is a Gaussian mechanism with sensitivity $C$, hence $(\alpha,\alpha m_t/2)$-R\'enyi DP with $m_t=1/z_t^2$ for every order $\alpha$ \cite{mironov2017}. R\'enyi DP composes by addition, so after $T$ rounds the curve is $\alpha M/2$ with the \emph{mass} $M=\sum_t m_t$, and the $(\eps,\delta)$ bound of Balle et al.\ \cite{balle2020} is a monotone function of $M$ alone. Let $M_{\max}$ be the mass at which this bound equals the target $\eps$ (we invert it numerically). Fixed noise $z_0$ uses $T/z_0^2=M_{\max}$. Consequently:
+\begin{quote}\emph{any schedule with $\sum_t 1/z_t^2\le M_{\max}$ has the same $(\eps,\delta)$ guarantee as fixed noise, at every R\'enyi order.}\end{quote}
+\textbf{Adaptive choice.} The schedule may depend on everything released so far. Adaptive composition of R\'enyi DP is valid if the per-round curves are fixed functions of the past and the total is capped; we enforce the cap as a hard filter on the realised mass of the most-spent hospital (privacy filters for R\'enyi DP, Feldman and Zrnic, 2021; we rely on their result and do not re-derive it). In addition the ledger refuses any hospital whose projected $\eps$ would exceed the cap, so the maximum is strict even when participation is irregular. A last round spends exactly the remaining mass.
+
+\textbf{What the decision may use.} Only public quantities: the round index, the remaining mass, and the loss of the \emph{released} global model on the public validation set (a post-processing of released values). It never uses a trust state, a risk score or a behaviour summary. Hence (i) the guarantee does not rest on the behaviour channel, and (ii) every hospital, suspected or not, receives identical noise in every round; we test this.
+
+\textbf{Schedules.} \emph{fixed}: $z_t=z_0$. \emph{backload}: with remaining mass $M_r$ at round $t$ the round receives $m_t=M_r\,w_t/\sum_{s\ge t}w_s$ with $w_s=(s+1)^p$, so noise falls over training (the direction argued for by Kiani et al.\ \cite{kiani2025time}; our schedule is a simple instance and not their algorithm). \emph{plateau}: backload weights, with $w_t$ multiplied by $1+\kappa$ in rounds where the public validation loss has stalled (improvement over three rounds below 10\% of total improvement so far). Every round is bounded by $[\,0.25,\,4\,]\times M_{\max}/T$ (the last round excepted). We selected the shape parameters on tuning seeds only (backload $p=1$; plateau $p=1,\kappa=1$; \texttt{results/aegis2/tuning\_adp.csv}). A rule that merely lowers noise when accuracy falls would spend the budget early and is not used.
+
+\textbf{Limits.} Participation is common: all hospitals receive the same $z_t$, so a hospital that is refused or drops out simply ends with unused budget (we report budget use). Banning a hospital still raises the others' $\eps$ slightly through the distributed-noise accountant; the hard cap converts that into refusals rather than overspending.
+
+\subsection{Updated threat model and what each party sees}\label{sec:visibility}
+\textbf{Parties.} Hospitals (some malicious), an aggregation server (honest-but-curious), an auditor (trusted for judgement, bounded by the contract), three \emph{validators} (new; semi-honest, at most one corrupt, non-colluding beyond that), and the ledger. Adversaries may poison updates, collude, mimic, backdoor and forge summaries; they cannot break the cryptography. Table~\ref{tab:vis} states who observes what in the Phase-1 channel and in the Phase-2 channel.
+\begin{table}[t]
+\centering\scriptsize
+\caption{Information visible to each party. P1 = Phase-1 plaintext monitor; P2 = secret-shared monitor with sketch proof.}\label{tab:vis}
+\begin{tabular}{p{1.55cm}p{3.0cm}p{3.35cm}}
+\toprule
+party & P1 sees & P2 sees\\
+\midrule
+server & aggregate only & aggregate only\\
+auditor & 5 scalars and a 32-d sketch per hospital per round & crowd means/variances, one score $M_i$ per hospital, proofs; opens an update only at an audit\\
+validator & (none) & one random share of each value; opened Beaver masks (uniform)\\
+hospital & own data & own data; public crowd statistics\\
+ledger & commitments, policy, strikes & same, plus proof hashes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Three properties that must not be confused.} (a) \emph{A summary satisfies a mathematical constraint} (e.g.\ it equals a given linear map of a committed vector): provable. (b) \emph{A summary was honestly computed from the update the hospital actually trained}: not provable by us (a hospital may commit to any vector). (c) \emph{A participant is benign}: not provable and not claimed. Everything in this section addresses (a) or reduces what is revealed; nothing addresses (c).
+
+\subsection{Secret-shared behaviour monitor}\label{sec:mpc}
+\textbf{Protocol} (\texttt{aegis/mpc.py}). Each hospital clips its five summary scalars to public ranges and secret-shares each one (fixed point $2^{14}$, field $2^{61}-1$) among $k=3$ validators, additively ($k$-of-$k$) or with Shamir sharing ($t$-of-$k$, tolerating a missing validator). On shares alone the validators (1) add the shares and open the sum, giving the crowd mean $\mu_f$ of every feature; (2) subtract $\mu_f$ and square each deviation with one Beaver-triple multiplication; (3) open the sum of squares, giving the crowd variance $\sigma_f^2$; (4) multiply by the public constant $1/\sigma_f^2$, add, and open one score $M_i=\sum_f (x_{if}-\mu_f)^2/\sigma_f^2$ per hospital. The sketch never leaves the hospital. The auditor turns $M_i$ into a risk value with two families on the revealed score: the crowd family $s_X=\sqrt{M_i/5}$ and an own-history family (adverse $z$ of $s_X$ against the hospital's quarantined EWMA baseline of its own past scores). Weights and bias were chosen on tuning seeds ($w_X=1.5$, $w_H=0.5$, bias $3$).
+
+\textbf{Opened values:} crowd means and variances, Beaver masks (uniformly random), one scalar per hospital. \textbf{Not opened:} any individual feature, the sketch.
+
+\textbf{What it does not give.} (i) Validators are semi-honest: a validator that deviates corrupts the output without detection. (ii) Beaver triples come from a trusted dealer (stand-in for oblivious-transfer or homomorphic generation). (iii) A hospital can still share a \emph{false} value. (iv) The revealed score $M_i$ leaks one scalar per hospital per round, and no differential-privacy claim is made for it. (v) Mean and variance are not robust statistics; clipping to public ranges bounds each hospital's influence but a strong coalition shifts them. (vi) The detector loses the per-feature, per-hospital temporal baselines and the coordination feature, because secret division and median selection are beyond this prototype. We measure what these losses cost (E12, E13) and what the channel leaks (E19).
+
+\subsection{A proof for the linear part of the summary}\label{sec:zk}
+The sketch $s=Au$ of a committed update $u$ (public integer matrix $A$) is \emph{linear}. We give a Sigma protocol (Fiat--Shamir) for the statement ``I know an opening $(u,r)$ of the Pedersen commitment $C=g^r\prod_i h_i^{u_i}$ with $Au=s$'' (\texttt{aegis/zkbeh.py}): the prover commits to random $\rho$, sends $T=\Com(\rho)$ and $t=A\rho$, receives the challenge $e=H(\cdot)$, and answers $z=\rho+eu$, $z_r=\sigma+er$; the verifier checks $\Com(z;z_r)=T\,C^e$ and $Az=t+es$. This is special-sound and honest-verifier zero-knowledge by the standard argument for linear relations. It proves property (a) for the sketch: a forged sketch is rejected deterministically (unit-tested, even a one-unit lie). It does \emph{not} cover the nonlinear features (validation-loss change, divergence, cosines, norm), it does not show that the committed vector is the trained one, and it is not a proof of benignity.
+
+\subsection{Detection upgrades}\label{sec:upgrades}
+\textbf{Backdoor trigger feature.} For each input feature $j$ the hospital computes how much applying its update shifts the mean prediction on the public probe set when feature $j$ is pushed to $+4$, and reports the largest shift minus the median shift over $j$. A trigger on one feature makes this large. The auditor can recompute it at an audit. It is a heuristic with no guarantee against triggers on other values or on combinations; weights were chosen on tuning seeds (variant V5).
+
+\textbf{Early intervention.} Phase 1 audited a hospital with probability one only when it was Suspicious. We raise the audit probability of every \emph{Uncertain} hospital to one and verify it semantically, so that a failing update is excluded from the aggregate one or more rounds earlier. The price is audit expenditure and exposure of honest hospitals that are briefly Uncertain; we measure both. Suspicion (a risk score), additional verification (an audit), quarantine (the hospital's observations are kept out of its own baseline, and its update is excluded if the verification fails) and confirmed misbehaviour (a failed verification that goes through the existing strike and ban path) remain separate states.
+
+
+% =====================================================================
+\section{Phase-2 Evaluation}\label{sec:eval2}
+% ADDITION (Phase 2). Blocks between %%IF and %%END are rendered only when the named CSV holds enough seeds; otherwise the
+% reader sees a "pending" note. No number below is typed by hand.
+\textbf{Protocol.} Phase 2 keeps the Phase-1 setup: same data, model, attack configurations and 14 rounds at 8 hospitals (16 for collusion), $\eps$ target 8, attacks from round 5, paired seeds (the same seed gives the same data split and the same attacker in every system), test seeds 0--19 (E13 and E17: 0--9) and tuning seeds 100--105 used only to choose the parameters named in Section~\ref{sec:phase2}. All Phase-1 results are unchanged; Phase-2 raw outputs are in \texttt{results/aegis2/}. In Phase 2 the hard cap $\eps_{\max}=8$ is enforced at admission for every private system. \textbf{Precision, recall and F1} are computed over hospital-rounds (a positive is a round in which the hospital attacks; a prediction is a Suspicious or banned state). Every experiment is a comparison on identical seeds; where we give a $p$-value it is a paired Wilcoxon test.
+
+\textbf{Experiments.} E11 compares non-private FL (a labelled reference only), fixed-noise DP, and the two adaptive schedules at equal $\eps$, on honest data and under label flipping, sign flipping and a backdoor, measuring accuracy, accuracy area over rounds (convergence), round-to-round volatility, $\eps$ spent, budget used and a loss-threshold membership-inference attack. E12 compares the secret-shared monitor with the Phase-1 plaintext detector (and with the same arithmetic in the clear) on eleven scenarios. E13 adds noise and coarse quantisation to the behavioural information. E14 evaluates the trigger feature and early intervention against the backdoor, including a backdoor hospital that forges its nonlinear features. E15 sweeps 10--40\% collusion at 16 hospitals and static and adaptive mimicry. E16 evaluates forged summaries with and without the linear proof. E17 is a cumulative ablation of every Phase-2 mechanism. E18 measures overhead with the real protocol and the real proof. E19 measures what the behaviour channel leaks about a hospital's private label prior.
+
+\subsection{Tuning (seeds 100--105 only)}
+The Phase-2 detector with the trigger feature reached a tuning objective of 0.663126 (Phase 1: 0.637088). The secret-shared detector reached 0.549237 with a true-positive rate of 0.7 and a false-positive rate of 0.0628816, against 0.75 and 0.043956 for the Phase-1 detector: on the tuning data the private monitor is already weaker, as expected from what it gives up (Section~\ref{sec:mpc}).
+\figimg{F39_adp_tuning}{0.9\columnwidth}
+\figimg{F52_mpc_tuning_grid}{0.8\columnwidth}
+
+\subsection{E11: adaptive differential privacy}
+%%IF 2:e11_adaptive_dp 20
+% RESULTS-E11
+%%ELSE
+\textit{Pending in this draft: E11 had not finished when this document was generated.}
+%%END
+
+\subsection{E12: secret-shared monitor versus plaintext monitor}
+%%IF 2:e12_mpc_monitor 20
+% RESULTS-E12
+%%ELSE
+\textit{Pending in this draft: E12 had not finished when this document was generated.}
+%%END
+
+\subsection{E13: noisy and partial behavioural information}
+%%IF 2:e13_noise_partial_info 10
+% RESULTS-E13
+%%ELSE
+\textit{Pending in this draft: E13 had not finished when this document was generated.}
+%%END
+
+\subsection{E14: backdoor detection and early intervention}
+%%IF 2:e14_backdoor 20
+% RESULTS-E14
+%%ELSE
+\textit{Pending in this draft: E14 had not finished when this document was generated.}
+%%END
+
+\subsection{E15: collusion and mimicry}
+%%IF 2:e15_collusion_early 20
+% RESULTS-E15
+%%ELSE
+\textit{Pending in this draft: E15 had not finished when this document was generated.}
+%%END
+
+\subsection{E16: forged behaviour summaries}
+%%IF 2:e16_forged_summaries 20
+% RESULTS-E16
+%%ELSE
+\textit{Pending in this draft: E16 had not finished when this document was generated.}
+%%END
+
+\subsection{E17: ablation of the Phase-2 mechanisms}
+%%IF 2:e17_ablation 10
+% RESULTS-E17
+%%ELSE
+\textit{Pending in this draft: E17 had not finished when this document was generated.}
+%%END
+
+\subsection{E18: overhead}
+Table~\ref{tab:e18a} and Table~\ref{tab:e18b}, Fig.~\ref{fig:e18}. One round of the secret-shared monitor with 3 validators takes 1.2 ms at 8 hospitals and 6 ms at 64 (all three validators simulated in one process: this is computation only, with no network latency), and exchanges 3.3 kB at 8 hospitals and 25 kB at 64, growing linearly in the number of hospitals. The linear-relation proof for the sketch costs 16 ms to prove and 14 ms to verify per hospital per round for a 14-parameter model with an 8-row sketch, and 261 ms and 234 ms for $d=256$ with 32 rows, in the repository's demonstration-sized Schnorr group (the cost is linear in $d$ and would be larger with production-sized groups). Auditing expenditure is reported in the audits-per-round columns of each experiment.
+\figimg{F50_e18_overheads}{\columnwidth}
+\label{fig:e18}
+\input{tables/t2_e18a}
+\input{tables/t2_e18b}
+
+\subsection{E19: behavioural information leakage}
+%%IF 2:e19_leakage 1
+% RESULTS-E19
+%%ELSE
+\textit{Pending in this draft: E19 had not finished when this document was generated.}
+%%END
+\figimg{F53_phase2_architecture}{\columnwidth}
+
 % =====================================================================
 \section{Discussion and Limitations}\label{sec:limits}
 % ADDITION
@@ -294,7 +426,7 @@ Table~\ref{tab:e10}. A hospital that flips labels \emph{and} forges a benign-loo
 
 \textbf{What is not supported.} Final accuracy is not significantly improved in the settings tested (E1). The backdoor is not mitigated (E5). The coordination score gives no benefit (E4), and risk-proportional audit allocation adds nothing over trust-driven fixed audits at equal budget (E3). Detection collapses at 40\% colluders (E4), mimicking attackers evade it (E2), and forged summaries evade the risk-gated main configuration (E10). Noising the behaviour channel removes detection (E9). The robust-aggregation baselines are stronger on accuracy and backdoor ASR but do not run under secure aggregation or DP (E7).
 
-\textbf{Limitations.} (1) The detector was tuned at 8 hospitals and the tuning attack families overlap the test families (disjoint seeds, not disjoint attacks). (2) The data are synthetic and small; results on real imaging or EHR data could differ. (3) The auditor is trusted and is a single point of failure (Section~\ref{sec:security}). (4) The behaviour channel is outside the DP guarantee by default. (5) The cryptography is demo-sized and runs on one machine. (6) Banning a hospital slightly increases the $\varepsilon$ of the others under the existing distributed-noise accountant. (7) A \emph{time-adaptive privacy schedule} in the sense of Kiani et al.\ \cite{kiani2025time} was \textbf{not built}, and no result in this paper uses it; suspected hospitals never receive weaker noise. (8) We did not re-implement Palit \cite{palit2025trust} or Lesaignoux et al.\ \cite{lesaignoux2026verifiable}; no numerical comparison is made.
+\textbf{Limitations.} (1) The detector was tuned at 8 hospitals and the tuning attack families overlap the test families (disjoint seeds, not disjoint attacks). (2) The data are synthetic and small; results on real imaging or EHR data could differ. (3) The auditor is trusted and is a single point of failure (Section~\ref{sec:security}). (4) The behaviour channel is outside the DP guarantee by default. (5) The cryptography is demo-sized and runs on one machine. (6) Banning a hospital slightly increases the $\varepsilon$ of the others under the existing distributed-noise accountant. (7) The adaptive noise schedule of Section~\ref{sec:adp} is our own simple schedule, not the algorithm of Kiani et al.\ \cite{kiani2025time}; its accounting rests on the privacy-filter result for R\'enyi DP, which we cite and did not re-derive, and on the assumption that the validation set is public. (8) The secret-shared monitor is semi-honest, uses a trusted dealer for multiplication triples, drops the per-hospital temporal baselines and the coordination feature, and leaks one score per hospital per round; the proof covers only the linear sketch. (9) We did not re-implement Palit \cite{palit2025trust}, Lesaignoux et al.\ \cite{lesaignoux2026verifiable}, FLAURA \cite{flaura2026} or FedDefender \cite{gill2023feddefender}; no numerical comparison is made with any published system. (10) Phase-2 experiments are listed in Section~\ref{sec:eval2}; any experiment marked pending there had not finished when this document was generated.
 
 % =====================================================================
 \section{Conclusion}
@@ -389,6 +521,12 @@ V. Palit, ``Adaptive federated learning defences via trust-aware deep Q-networks
 
 \bibitem{lesaignoux2026verifiable}
 D. Lesaignoux, E. M\'armol Campos, G. Spini, J. L. Hern\'andez-Ramos, and S. Krenn, ``End-to-end verifiable and robust federated learning,'' arXiv:2609.15521, 2026.
+
+\bibitem{flaura2026}
+``Adaptive trust evaluation and representation-based robust aggregation against poisoning attacks in federated learning'' (FLAURA), \textit{Scientific Reports}, 2026, article s41598-026-50985-2 (authors not retrieved; full text not accessible to us).
+
+\bibitem{gill2023feddefender}
+W. Gill, A. Anwar, and M. A. Gulzar, ``FedDefender: Backdoor attack defense in federated learning,'' in \textit{Proc.\ SE4SafeML (co-located with FSE)}, 2023, arXiv:2307.08672.
 
 \bibitem{singh2022bpfish}
 Singh and Pratap, ``BPFISH: Blockchain and privacy-preserving FL inspired smart healthcare,'' arXiv:2207.11654, 2022.

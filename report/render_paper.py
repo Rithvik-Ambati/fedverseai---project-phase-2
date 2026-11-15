@@ -21,9 +21,14 @@ R = os.path.join(ROOT, "results", "aegis")
 _cache = {}
 
 
+R2 = os.path.join(ROOT, "results", "aegis2")
+
+
 def _df(name):
+    """name 'e1_poisoning' -> results/aegis/;  name '2:e11_adaptive_dp' -> results/aegis2/ (Phase 2)."""
     if name not in _cache:
-        _cache[name] = pd.read_csv(os.path.join(R, name + ".csv"))
+        d, n = (R2, name[2:]) if name.startswith("2:") else (R, name)
+        _cache[name] = pd.read_csv(os.path.join(d, n + ".csv"))
     return _cache[name]
 
 
@@ -73,6 +78,8 @@ def P(name, metric, a, b, key="system", **f):
 
 def J(*path):
     d = json.load(open(os.path.join(R, "chosen_weights.json")))
+    if path and path[0] == "2":
+        d, path = json.load(open(os.path.join(R2, "chosen_weights2.json"))), path[1:]
     for k in path:
         d = d[k]
     return d if isinstance(d, str) else (f"{d:g}" if isinstance(d, (int, float)) else str(d))
@@ -81,6 +88,24 @@ def J(*path):
 def F(key, fmt=",.0f"):
     v = json.load(open(os.path.join(R, "facts.json")))[key]
     return format(v, fmt) if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
+
+
+def _seeds(name):
+    try:
+        d = _df(name)
+        return d.seed.nunique() if "seed" in d.columns else len(d)
+    except FileNotFoundError:
+        return 0
+
+
+def _conditional(src):
+    """%%IF <csv> <min seeds> ... [%%ELSE ...] %%END : keep the first block only if the CSV exists with enough seeds."""
+    pat = re.compile(r"%%IF (\S+) (\d+)\n(.*?)(?:%%ELSE\n(.*?))?%%END\n", re.S)
+
+    def f(m):
+        ok = _seeds(m.group(1)) >= int(m.group(2))
+        return m.group(3) if ok else (m.group(4) or "")
+    return pat.sub(f, src)
 
 
 def render():

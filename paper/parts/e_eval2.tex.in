@@ -1,0 +1,77 @@
+
+% =====================================================================
+\section{Phase-2 Evaluation}\label{sec:eval2}
+% ADDITION (Phase 2). Blocks between %%IF and %%END are rendered only when the named CSV holds enough seeds; otherwise the
+% reader sees a "pending" note. No number below is typed by hand.
+\textbf{Protocol.} Phase 2 keeps the Phase-1 setup: same data, model, attack configurations and 14 rounds at 8 hospitals (16 for collusion), $\eps$ target 8, attacks from round 5, paired seeds (the same seed gives the same data split and the same attacker in every system), test seeds 0--19 (E13 and E17: 0--9) and tuning seeds 100--105 used only to choose the parameters named in Section~\ref{sec:phase2}. All Phase-1 results are unchanged; Phase-2 raw outputs are in \texttt{results/aegis2/}. In Phase 2 the hard cap $\eps_{\max}=8$ is enforced at admission for every private system. \textbf{Precision, recall and F1} are computed over hospital-rounds (a positive is a round in which the hospital attacks; a prediction is a Suspicious or banned state). Every experiment is a comparison on identical seeds; where we give a $p$-value it is a paired Wilcoxon test.
+
+\textbf{Experiments.} E11 compares non-private FL (a labelled reference only), fixed-noise DP, and the two adaptive schedules at equal $\eps$, on honest data and under label flipping, sign flipping and a backdoor, measuring accuracy, accuracy area over rounds (convergence), round-to-round volatility, $\eps$ spent, budget used and a loss-threshold membership-inference attack. E12 compares the secret-shared monitor with the Phase-1 plaintext detector (and with the same arithmetic in the clear) on eleven scenarios. E13 adds noise and coarse quantisation to the behavioural information. E14 evaluates the trigger feature and early intervention against the backdoor, including a backdoor hospital that forges its nonlinear features. E15 sweeps 10--40\% collusion at 16 hospitals and static and adaptive mimicry. E16 evaluates forged summaries with and without the linear proof. E17 is a cumulative ablation of every Phase-2 mechanism. E18 measures overhead with the real protocol and the real proof. E19 measures what the behaviour channel leaks about a hospital's private label prior.
+
+\subsection{Tuning (seeds 100--105 only)}
+The Phase-2 detector with the trigger feature reached a tuning objective of @@J("2","V5_trig","score","J",)@@ (Phase 1: @@J("V4_coord","score","J")@@). The secret-shared detector reached @@J("2","mpc","score","J")@@ with a true-positive rate of @@J("2","mpc","score","tpr")@@ and a false-positive rate of @@J("2","mpc","score","fpr")@@, against @@J("V4_coord","score","tpr")@@ and @@J("V4_coord","score","fpr")@@ for the Phase-1 detector: on the tuning data the private monitor is already weaker, as expected from what it gives up (Section~\ref{sec:mpc}).
+\figimg{F39_adp_tuning}{0.9\columnwidth}
+\figimg{F52_mpc_tuning_grid}{0.8\columnwidth}
+
+\subsection{E11: adaptive differential privacy}
+%%IF 2:e11_adaptive_dp 20
+% RESULTS-E11
+%%ELSE
+\textit{Pending in this draft: E11 had not finished when this document was generated.}
+%%END
+
+\subsection{E12: secret-shared monitor versus plaintext monitor}
+%%IF 2:e12_mpc_monitor 20
+% RESULTS-E12
+%%ELSE
+\textit{Pending in this draft: E12 had not finished when this document was generated.}
+%%END
+
+\subsection{E13: noisy and partial behavioural information}
+%%IF 2:e13_noise_partial_info 10
+% RESULTS-E13
+%%ELSE
+\textit{Pending in this draft: E13 had not finished when this document was generated.}
+%%END
+
+\subsection{E14: backdoor detection and early intervention}
+%%IF 2:e14_backdoor 20
+% RESULTS-E14
+%%ELSE
+\textit{Pending in this draft: E14 had not finished when this document was generated.}
+%%END
+
+\subsection{E15: collusion and mimicry}
+%%IF 2:e15_collusion_early 20
+% RESULTS-E15
+%%ELSE
+\textit{Pending in this draft: E15 had not finished when this document was generated.}
+%%END
+
+\subsection{E16: forged behaviour summaries}
+%%IF 2:e16_forged_summaries 20
+% RESULTS-E16
+%%ELSE
+\textit{Pending in this draft: E16 had not finished when this document was generated.}
+%%END
+
+\subsection{E17: ablation of the Phase-2 mechanisms}
+%%IF 2:e17_ablation 10
+% RESULTS-E17
+%%ELSE
+\textit{Pending in this draft: E17 had not finished when this document was generated.}
+%%END
+
+\subsection{E18: overhead}
+Table~\ref{tab:e18a} and Table~\ref{tab:e18b}, Fig.~\ref{fig:e18}. One round of the secret-shared monitor with 3 validators takes @@V("2:e18_overhead","ms_per_round",kind="mpc",scheme="additive",n=8,fmt=".1f")@@ ms at 8 hospitals and @@V("2:e18_overhead","ms_per_round",kind="mpc",scheme="additive",n=64,fmt=".0f")@@ ms at 64 (all three validators simulated in one process: this is computation only, with no network latency), and exchanges @@V("2:e18_overhead","kbytes_per_round",kind="mpc",scheme="additive",n=8,fmt=".1f")@@ kB at 8 hospitals and @@V("2:e18_overhead","kbytes_per_round",kind="mpc",scheme="additive",n=64,fmt=".0f")@@ kB at 64, growing linearly in the number of hospitals. The linear-relation proof for the sketch costs @@V("2:e18_overhead","prove_ms",kind="zk_sketch",d=14,sketch_rows=8,fmt=".0f")@@ ms to prove and @@V("2:e18_overhead","verify_ms",kind="zk_sketch",d=14,sketch_rows=8,fmt=".0f")@@ ms to verify per hospital per round for a 14-parameter model with an 8-row sketch, and @@V("2:e18_overhead","prove_ms",kind="zk_sketch",d=256,sketch_rows=32,fmt=".0f")@@ ms and @@V("2:e18_overhead","verify_ms",kind="zk_sketch",d=256,sketch_rows=32,fmt=".0f")@@ ms for $d=256$ with 32 rows, in the repository's demonstration-sized Schnorr group (the cost is linear in $d$ and would be larger with production-sized groups). Auditing expenditure is reported in the audits-per-round columns of each experiment.
+\figimg{F50_e18_overheads}{\columnwidth}
+\label{fig:e18}
+\input{tables/t2_e18a}
+\input{tables/t2_e18b}
+
+\subsection{E19: behavioural information leakage}
+%%IF 2:e19_leakage 1
+% RESULTS-E19
+%%ELSE
+\textit{Pending in this draft: E19 had not finished when this document was generated.}
+%%END
+\figimg{F53_phase2_architecture}{\columnwidth}

@@ -62,35 +62,3 @@ Table~\ref{tab:e9}, Fig.~\ref{fig:e9}. \textbf{Protecting the behaviour channel 
 Table~\ref{tab:e10}. A hospital that flips labels \emph{and} forges a benign-looking summary is never banned when only risk-gated hospitals are verified (ban @@V("e10_summary_forgery","det_ban",scenario="flip100_lie",system="verify only risk-gated hospitals",scale=100,fmt=".0f")@@\%), because the forged summary keeps its risk low. If every audited hospital is verified, the forger is banned in @@V("e10_summary_forgery","det_ban",scenario="flip100_lie",system="verify every audited hospital",scale=100,fmt=".0f")@@\% of runs. The unforged attacker is banned later with universal verification (@@V("e10_summary_forgery","ttd_ban",scenario="flip100",system="verify every audited hospital",fmt=".1f")@@ versus @@V("e10_summary_forgery","ttd_ban",scenario="flip100",system="verify only risk-gated hospitals",fmt=".1f")@@ rounds). Verification scope is thus a real design trade-off, and the main configuration (risk-gated) is vulnerable to forged summaries.
 \input{tables/t_e10}
 
-% =====================================================================
-\section{Discussion and Limitations}\label{sec:limits}
-% ADDITION
-\textbf{What is supported.} (i) A behaviour monitor catches in-bound label-flipping, sign-flipping and replacement attacks that the base platform's norm bound cannot (E1), with few false bans on honest, non-IID hospitals (E2). (ii) Trust states with semantic verification are more audit-efficient than uniform audits (E3). (iii) The policy contract proves the controller's constraints on chain at the measured gas cost (E8).
-
-\textbf{What is not supported.} Final accuracy is not significantly improved in the settings tested (E1). The backdoor is not mitigated (E5). The coordination score gives no benefit (E4), and risk-proportional audit allocation adds nothing over trust-driven fixed audits at equal budget (E3). Detection collapses at 40\% colluders (E4), mimicking attackers evade it (E2), and forged summaries evade the risk-gated main configuration (E10). Noising the behaviour channel removes detection (E9). The robust-aggregation baselines are stronger on accuracy and backdoor ASR but do not run under secure aggregation or DP (E7).
-
-\textbf{Limitations.} (1) The detector was tuned at 8 hospitals and the tuning attack families overlap the test families (disjoint seeds, not disjoint attacks). (2) The data are synthetic and small; results on real imaging or EHR data could differ. (3) The auditor is trusted and is a single point of failure (Section~\ref{sec:security}). (4) The behaviour channel is outside the DP guarantee by default. (5) The cryptography is demo-sized and runs on one machine. (6) Banning a hospital slightly increases the $\varepsilon$ of the others under the existing distributed-noise accountant. (7) A \emph{time-adaptive privacy schedule} in the sense of Kiani et al.\ \cite{kiani2025time} was \textbf{not built}, and no result in this paper uses it; suspected hospitals never receive weaker noise. (8) We did not re-implement Palit \cite{palit2025trust} or Lesaignoux et al.\ \cite{lesaignoux2026verifiable}; no numerical comparison is made.
-
-% =====================================================================
-\section{Conclusion}
-% ADDITION
-We extended a secure-aggregation, differentially private, ledger-backed federated learning platform with a hospital-side behaviour monitor, heterogeneity-aware quarantined baselines, trust states, semantic verification and an on-chain committed audit policy. On our synthetic benchmark the monitor detects in-bound poisoning that the original platform cannot, with low false bans, and verification is more audit-efficient than uniform auditing. It does not improve final accuracy significantly, does not mitigate backdoors, loses detection under strong collusion, noise on the behaviour channel and forged summaries, and the contract proves only that the controller followed its constraints. We release code, raw results and scripts so every number can be reproduced.
-
-% =====================================================================
-\begin{thebibliography}{99}
-@@BIBLIO@@
-\bibitem{cao2021fltrust}
-X. Cao, M. Fang, J. Liu, and N. Z. Gong, ``FLTrust: Byzantine-robust federated learning via trust bootstrapping,'' in \textit{Proc.\ NDSS}, 2021, arXiv:2012.13995.
-
-\bibitem{kiani2025time}
-S. Kiani, N. Kulkarni, A. Dziedzic, S. Draper, and F. Boenisch, ``Differentially private federated learning with time-adaptive privacy spending,'' in \textit{Proc.\ ICLR}, 2025, arXiv:2502.18706.
-
-\bibitem{palit2025trust}
-V. Palit, ``Adaptive federated learning defences via trust-aware deep Q-networks,'' arXiv:2510.01261, 2025.
-
-\bibitem{lesaignoux2026verifiable}
-D. Lesaignoux, E. M\'armol Campos, G. Spini, J. L. Hern\'andez-Ramos, and S. Krenn, ``End-to-end verifiable and robust federated learning,'' arXiv:2609.15521, 2026.
-
-\bibitem{singh2022bpfish}
-Singh and Pratap, ``BPFISH: Blockchain and privacy-preserving FL inspired smart healthcare,'' arXiv:2207.11654, 2022.
-\end{thebibliography}

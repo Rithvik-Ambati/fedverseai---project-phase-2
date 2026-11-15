@@ -27,9 +27,17 @@ def save(fig, name):
     print("  ", name)
 
 
+NEED = {"e13_noise_partial_info": 10, "e17_ablation": 10}
+
+
 def load(n):
     p = os.path.join(R, n + ".csv")
-    return pd.read_csv(p) if os.path.exists(p) else None
+    if not os.path.exists(p):
+        return None
+    d = pd.read_csv(p)
+    if "seed" in d.columns and d.seed.nunique() < NEED.get(n, 20) and not n.startswith("tuning"):
+        return None                               # only complete runs are plotted
+    return d
 
 
 def ci(x):
