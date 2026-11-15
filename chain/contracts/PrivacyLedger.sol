@@ -522,4 +522,158 @@ contract PrivacyLedger {
     function isAccepted(uint256 r) external view returns (bool) { return rounds[r].accepted; }
     function nSubmitted(uint256 r) external view returns (uint256) { return rounds[r].nSubmitted; }
     function alphaCount() external view returns (uint256) { return alphas.length; }
+
+    // =====================================================================================================
+    // ADDITION (Aegis-FL): adaptive audit-policy commitments.  New members only; nothing above is modified.
+    //
+    // What this section proves: the audit controller FOLLOWED ITS CONSTRAINTS -- the policy was committed before the
+    // round's randomness existed, every probability lies in [polMinPpm, polMaxPpm] (quarantined hospitals: exactly
+    // 100 %), the expected number of audits stays inside the budget, the audit draw used exactly the committed
+    // probabilities, and any epsilon spent on behaviour summaries went through the SAME accountant as training noise.
+    // What it does NOT prove: that the risk assessment behind the policy was correct.
+    // =====================================================================================================
+    uint256 public polMinPpm = 20_000;
+    uint256 public polMaxPpm = 900_000;
+    uint256 public polBudgetPpm = 250_000;           // expected audits per admitted hospital per round
+    uint8 public strikesToBan = 2;                   // semantic-verification failures needed for a ban
+    mapping(address => uint8) public trustState;     // 0 trusted, 1 uncertain, 2 suspicious (quarantined)
+    mapping(address => uint16) public riskBps;
+    mapping(address => uint16) public confBps;
+    mapping(address => uint8) public strikes;
+    mapping(address => uint256) public verifiedRound;                     // 1 + round of the last passed verification
+    mapping(uint256 => bytes32) public policyRecord;                      // P = H(round, clients, ppm, states, eps, model)
+    mapping(uint256 => uint256) public policyEps;                         // max epsilon at commit time (S-scaled)
+    mapping(uint256 => mapping(address => uint256)) public policyPpm;
+    mapping(uint256 => mapping(address => uint8)) public policyState;
+    mapping(uint256 => uint8) public policyVerified;                      // 0 not run, 1 respected, 2 violated
+
+    event PolicyBounds(uint256 minPpm, uint256 maxPpm, uint256 budgetPpm, uint8 strikes);
+    event RiskRecorded(uint256 indexed round, address indexed client, uint16 risk, uint16 conf, uint8 state);
+    event PolicyCommitted(uint256 indexed round, bytes32 record, uint256 epsMax);
+    event PolicyChecked(uint256 indexed round, bool ok, uint8 code);
+    event Quarantined(uint256 indexed round, address indexed client);
+    event Restored(uint256 indexed round, address indexed client);
+
+    function setPolicyBounds(uint256 minPpm, uint256 maxPpm, uint256 budgetPpm, uint8 strikes_) external onlyOwner {
+        require(minPpm <= maxPpm && maxPpm <= 1_000_000 && budgetPpm <= 1_000_000 && strikes_ > 0, "bounds");
+        polMinPpm = minPpm; polMaxPpm = maxPpm; polBudgetPpm = budgetPpm; strikesToBan = strikes_;
+        emit PolicyBounds(minPpm, maxPpm, budgetPpm, strikes_);
+    }
+
+    /// @notice the auditor logs the risk assessment (basis points) and the resulting trust state of one hospital
+    function recordRisk(uint256 r, address c, uint16 risk, uint16 conf, uint8 state) external onlyAuditor {
+        require(state <= 2 && risk <= 10_000 && conf <= 10_000, "range");
+        riskBps[c] = risk; confBps[c] = conf; trustState[c] = state;
+        emit RiskRecorded(r, c, risk, conf, state);
+    }
+
+    function quarantineHospital(uint256 r, address c) external onlyAuditor {
+        trustState[c] = 2;
+        emit Quarantined(r, c);
+    }
+
+    /// @notice restoring needs a PASSED verification in this very round
+    function restoreHospital(uint256 r, address c) external onlyAuditor {
+        require(trustState[c] == 2 && verifiedRound[c] == r + 1, "not verified");
+        trustState[c] = 0;
+        strikes[c] = 0;
+        emit Restored(r, c);
+    }
+
+    /// @notice Commit the audit policy of round r. Allowed only after beginRound and BEFORE the beacon exists.
+    ///         The record also binds the trust states (read from this contract), epsilon (computed here) and the model hash.
+    function commitPolicy(uint256 r, address[] calldata cs, uint256[] calldata ppm, bytes32 modelHash) external onlyAuditor {
+        Round storage R = rounds[r];
+        require(R.begun && !R.beaconSet && policyRecord[r] == bytes32(0) && cs.length == ppm.length, "state");
+        uint8[] memory st = new uint8[](cs.length);
+        for (uint256 i = 0; i < cs.length; i++) {
+            require(ppm[i] <= 1_000_000, "ppm");
+            policyPpm[r][cs[i]] = ppm[i];
+            st[i] = trustState[cs[i]];
+            policyState[r][cs[i]] = st[i];
+        }
+        uint256 m;
+        for (uint256 i = 0; i < clientList.length; i++) {
+            uint256 e = _eps(clientList[i], 0);
+            if (e > m) m = e;
+        }
+        policyEps[r] = m;
+        policyRecord[r] = keccak256(abi.encode(r, cs, ppm, st, m, modelHash));
+        emit PolicyCommitted(r, policyRecord[r], m);
+    }
+
+    /// @notice audit draw with the COMMITTED per-hospital probabilities (same beacon + Merkle seed as selectAudits)
+    function allocateAudit(uint256 r) external {
+        Round storage R = rounds[r];
+        require(R.rootSet && R.auditSet.length == 0 && policyRecord[r] != bytes32(0), "state");
+        bytes32 seed = keccak256(abi.encodePacked(R.beacon, R.root));
+        for (uint256 i = 0; i < R.admitted.length; i++) {
+            address c = R.admitted[i];
+            if (!intents[r][c].committed) continue;
+            uint256 p = policyPpm[r][c];
+            if (uint256(keccak256(abi.encodePacked(seed, c))) % 1_000_000 < p) R.auditSet.push(c);
+        }
+        emit AuditSelected(r, R.auditSet);
+    }
+
+    /// @notice verification outcome (semantic check of an opened update): a pass records the round, a failure is a strike;
+    ///         strikesToBan strikes are a verified misbehaviour and use the SAME reputation / slash path as reportAudit.
+    function reportVerification(uint256 r, address c, bool ok, string calldata reason) external onlyAuditor {
+        Client storage cl = clients[c];
+        if (ok) {
+            verifiedRound[c] = r + 1;
+            cl.rep = cl.rep + REP_PASS > REP_START ? REP_START : cl.rep + REP_PASS;
+            emit AuditResult(r, c, true, reason, cl.rep, cl.banned);
+            return;
+        }
+        trustState[c] = 2;
+        strikes[c] += 1;
+        if (strikes[c] >= strikesToBan) {
+            cl.rep = cl.rep > REP_FAIL ? cl.rep - REP_FAIL : 0;
+            if (cl.rep < REP_BAN) cl.banned = true;
+            _slash(c, r);
+        }
+        emit AuditResult(r, c, false, reason, cl.rep, cl.banned);
+    }
+
+    /// @notice charge epsilon spent on behaviour summaries to the SAME accountant as training noise (invz2 = 1/(2 z^2), S-scaled)
+    function chargeBehaviour(uint256 r, address c, uint256 invz2) external onlyAuditor {
+        require(policyRecord[r] != bytes32(0), "no policy");
+        accInv[c] += invz2;
+        // _eps(c, 1): a 1-wei probe that bypasses the "no completed round yet => 0" shortcut of _eps(c, 0)
+        require(clients[c].epsMax == UNLIMITED || _eps(c, 1) <= clients[c].epsMax, "budget");
+    }
+
+    /// @notice anyone can check that the committed policy respected the constraints. Codes: 1 missing, 2 probability out
+    ///         of bounds, 3 quarantined hospital not verified with probability 1, 4 over budget, 5 privacy budget exceeded
+    function verifyPolicy(uint256 r) external returns (bool ok) {
+        Round storage R = rounds[r];
+        uint8 code;
+        uint256 sumFree;
+        uint256 nFree;
+        uint256 nForced;
+        if (policyRecord[r] == bytes32(0)) code = 1;
+        for (uint256 i = 0; i < R.admitted.length && code == 0; i++) {
+            address c = R.admitted[i];
+            uint256 p = policyPpm[r][c];
+            if (policyState[r][c] == 2) {
+                nForced++;
+                if (p != 1_000_000) code = 3;
+            } else {
+                nFree++;
+                sumFree += p;
+                if (p < polMinPpm || p > polMaxPpm) code = 2;
+            }
+            if (code == 0 && clients[c].epsMax != UNLIMITED && _eps(c, 0) > clients[c].epsMax) code = 5;
+        }
+        if (code == 0) {
+            uint256 total = polBudgetPpm * R.admitted.length;
+            uint256 allowed = total > nForced * 1_000_000 ? total - nForced * 1_000_000 : 0;
+            if (allowed < nFree * polMinPpm) allowed = nFree * polMinPpm;
+            if (sumFree > allowed + 1_000 * R.admitted.length) code = 4;
+        }
+        ok = code == 0;
+        policyVerified[r] = ok ? 1 : 2;
+        emit PolicyChecked(r, ok, code);
+    }
 }

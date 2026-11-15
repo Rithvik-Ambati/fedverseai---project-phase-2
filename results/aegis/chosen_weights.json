@@ -1,0 +1,277 @@
+{
+  "V1_temporal": {
+    "params": {
+      "comps": {
+        "T": [
+          "norm",
+          "cos_prev",
+          "cos_agg"
+        ]
+      },
+      "w": {
+        "T": 1.0
+      },
+      "bias": 6.0,
+      "temp": 0.8,
+      "cap": 8.0,
+      "warmup": 3,
+      "alpha": 0.3,
+      "quarantine": true,
+      "coord_window": 3,
+      "coord_top": 2
+    },
+    "score": {
+      "J": 0.6108058608058609,
+      "tpr": 0.7666666666666667,
+      "tpr_within3": 0.7333333333333333,
+      "fpr": 0.0695970695970696
+    },
+    "tuning_seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+    ],
+    "scenarios": [
+      "honest",
+      "shift",
+      "flip100",
+      "flip50",
+      "sleeper",
+      "drift",
+      "signflip1",
+      "replace",
+      "backdoor",
+      "mimic_dyn",
+      "collude"
+    ]
+  },
+  "V2_hetero": {
+    "params": {
+      "comps": {
+        "H": [
+          "norm",
+          "cos_prev",
+          "cos_agg"
+        ]
+      },
+      "w": {
+        "H": 1.0
+      },
+      "bias": 6.0,
+      "temp": 0.8,
+      "cap": 8.0,
+      "warmup": 3,
+      "alpha": 0.3,
+      "quarantine": true,
+      "coord_window": 3,
+      "coord_top": 2
+    },
+    "score": {
+      "J": 0.6236568986568987,
+      "tpr": 0.7333333333333333,
+      "tpr_within3": 0.7166666666666667,
+      "fpr": 0.05067155067155067
+    },
+    "tuning_seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+    ],
+    "scenarios": [
+      "honest",
+      "shift",
+      "flip100",
+      "flip50",
+      "sleeper",
+      "drift",
+      "signflip1",
+      "replace",
+      "backdoor",
+      "mimic_dyn",
+      "collude"
+    ]
+  },
+  "V3_semantic": {
+    "params": {
+      "comps": {
+        "H": [
+          "norm",
+          "cos_prev",
+          "cos_agg",
+          "dloss",
+          "js"
+        ],
+        "X": [
+          "dloss",
+          "js"
+        ]
+      },
+      "w": {
+        "H": 1.0,
+        "X": 0.5
+      },
+      "bias": 6.0,
+      "temp": 0.8,
+      "cap": 8.0,
+      "warmup": 3,
+      "alpha": 0.3,
+      "quarantine": true,
+      "coord_window": 3,
+      "coord_top": 2
+    },
+    "score": {
+      "J": 0.6546398046398045,
+      "tpr": 0.7833333333333333,
+      "tpr_within3": 0.75,
+      "fpr": 0.056013431013431016
+    },
+    "tuning_seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+    ],
+    "scenarios": [
+      "honest",
+      "shift",
+      "flip100",
+      "flip50",
+      "sleeper",
+      "drift",
+      "signflip1",
+      "replace",
+      "backdoor",
+      "mimic_dyn",
+      "collude"
+    ]
+  },
+  "V4_coord": {
+    "params": {
+      "comps": {
+        "H": [
+          "norm",
+          "cos_prev",
+          "cos_agg",
+          "dloss",
+          "js",
+          "coord"
+        ],
+        "X": [
+          "dloss",
+          "js",
+          "coord"
+        ]
+      },
+      "w": {
+        "H": 0.5,
+        "X": 0.5
+      },
+      "bias": 4.0,
+      "temp": 0.8,
+      "cap": 8.0,
+      "warmup": 3,
+      "alpha": 0.3,
+      "quarantine": true,
+      "coord_window": 3,
+      "coord_top": 2
+    },
+    "score": {
+      "J": 0.637087912087912,
+      "tpr": 0.75,
+      "tpr_within3": 0.7,
+      "fpr": 0.04395604395604396
+    },
+    "tuning_seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+    ],
+    "scenarios": [
+      "honest",
+      "shift",
+      "flip100",
+      "flip50",
+      "sleeper",
+      "drift",
+      "signflip1",
+      "replace",
+      "backdoor",
+      "mimic_dyn",
+      "collude"
+    ]
+  },
+  "NOHIST": {
+    "params": {
+      "comps": {
+        "X": [
+          "norm",
+          "cos_prev",
+          "cos_agg",
+          "dloss",
+          "js",
+          "coord"
+        ]
+      },
+      "w": {
+        "X": 1.0
+      },
+      "bias": 4.0,
+      "temp": 0.8,
+      "cap": 8.0,
+      "warmup": 3,
+      "alpha": 0.3,
+      "quarantine": true,
+      "coord_window": 3,
+      "coord_top": 2
+    },
+    "score": {
+      "J": 0.22057387057387057,
+      "tpr": 0.8833333333333333,
+      "tpr_within3": 0.8166666666666667,
+      "fpr": 0.3147130647130647
+    },
+    "tuning_seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+    ],
+    "scenarios": [
+      "honest",
+      "shift",
+      "flip100",
+      "flip50",
+      "sleeper",
+      "drift",
+      "signflip1",
+      "replace",
+      "backdoor",
+      "mimic_dyn",
+      "collude"
+    ]
+  },
+  "trust": {
+    "th_unc": 0.25,
+    "th_sus": 0.5,
+    "m_sus": 1,
+    "score": {
+      "J": 0.5991758241758243,
+      "tpr": 0.6333333333333333,
+      "tpr_within3": 0.5833333333333334,
+      "fpr": 0.004578754578754579
+    }
+  }
+}
