@@ -26,8 +26,8 @@ import numpy as np
 from .baseline import EWMABaseline
 from .behaviour import ADVERSE, DYN, SEM, cosine
 
-ADVERSE = dict(ADVERSE, coord=+1)
-ABS_FLOOR = {"norm": 0.05, "cos_prev": 0.10, "cos_agg": 0.10, "dloss": 0.01, "js": 0.003, "coord": 0.15}
+ADVERSE = dict(ADVERSE, coord=+1, trig=+1)
+ABS_FLOOR = {"norm": 0.05, "cos_prev": 0.10, "cos_agg": 0.10, "dloss": 0.01, "js": 0.003, "coord": 0.15, "trig": 0.02}
 
 # ablation ladder (each rung adds one mechanism); "NOHIST" replaces per-hospital history by crowd-only thresholds
 VARIANTS = {
@@ -35,6 +35,7 @@ VARIANTS = {
     "V2_hetero": {"H": DYN},
     "V3_semantic": {"H": DYN + SEM, "X": SEM},
     "V4_coord": {"H": DYN + SEM + ["coord"], "X": SEM + ["coord"]},
+    "V5_trig": {"H": DYN + SEM + ["coord", "trig"], "X": SEM + ["coord", "trig"]},
     "NOHIST": {"X": DYN + SEM + ["coord"]},
 }
 

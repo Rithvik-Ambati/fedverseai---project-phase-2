@@ -52,6 +52,12 @@ class Probe:
         self.Xp = rng.normal(0.0, 1.0, size=(n_probe, n_in))
         k = min(d, sketch_dim)
         self.P = rng.normal(0.0, 1.0 / np.sqrt(k), size=(k, d))   # public random projection (Johnson-Lindenstrauss)
+        # trigger-scan probes: the public probe set with ONE input feature j pushed to +TRIG (backdoor-trigger sensitivity)
+        self.Xt = []
+        for j in range(n_in):
+            X = self.Xp.copy()
+            X[:, j] = TRIG
+            self.Xt.append(X)
 
     def val_loss(self, model, w):
         set_flat(model, w)
@@ -62,7 +68,15 @@ class Probe:
         return _sig(predict_logits(model, self.Xp))
 
 
-def hospital_features(u, w, model, probe, clip, u_prev=None, agg_prev=None, base_loss=None, base_p=None):
+TRIG = 4.0
+
+
+def _trig_probs(model, probe, w):
+    set_flat(model, w)
+    return np.array([float(_sig(predict_logits(model, X)).mean()) for X in probe.Xt])
+
+
+def hospital_features(u, w, model, probe, clip, u_prev=None, agg_prev=None, base_loss=None, base_p=None, base_trig=None):
     """Features of one update u applied at global model w."""
     if base_loss is None:
         base_loss = probe.val_loss(model, w)
@@ -75,6 +89,11 @@ def hospital_features(u, w, model, probe, clip, u_prev=None, agg_prev=None, base
         "dloss": probe.val_loss(model, w + u) - base_loss,
         "js": js_bernoulli(base_p, probe.probs(model, w + u)),
     }
+    if base_trig is not None:
+        # backdoor-trigger sensitivity: largest shift (over input features j) of the mean prediction on probes with
+        # feature j pushed to +4, caused by applying u, in excess of the typical shift over all features
+        sh = np.abs(_trig_probs(model, probe, w + u) - base_trig)
+        f["trig"] = float(sh.max() - np.median(sh))
     return f
 
 

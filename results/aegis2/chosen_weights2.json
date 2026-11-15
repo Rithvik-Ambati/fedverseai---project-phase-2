@@ -1,0 +1,54 @@
+{
+  "V5_trig": {
+    "params": {
+      "comps": {
+        "H": [
+          "norm",
+          "cos_prev",
+          "cos_agg",
+          "dloss",
+          "js",
+          "coord",
+          "trig"
+        ],
+        "X": [
+          "dloss",
+          "js",
+          "coord",
+          "trig"
+        ]
+      },
+      "w": {
+        "H": 1.0,
+        "X": 0.5
+      },
+      "bias": 6.0,
+      "temp": 0.8,
+      "cap": 8.0,
+      "warmup": 3,
+      "alpha": 0.3,
+      "quarantine": true,
+      "coord_window": 3,
+      "coord_top": 2
+    },
+    "score": {
+      "J": 0.6631257631257632,
+      "tpr": 0.7666666666666667,
+      "tpr_within3": 0.7,
+      "fpr": 0.035103785103785104
+    }
+  },
+  "mpc": {
+    "params": {
+      "bias": 3.0,
+      "w_X": 1.5,
+      "w_H": 0.5
+    },
+    "score": {
+      "J": 0.5492368742368743,
+      "tpr": 0.7,
+      "tpr_within3": 0.65,
+      "fpr": 0.06288156288156288
+    }
+  }
+}

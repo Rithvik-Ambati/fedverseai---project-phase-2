@@ -13,8 +13,8 @@ from .detector import Detector, DetectorParams, VARIANTS
 from .trust import SUSPICIOUS, Trust, TrustParams
 
 
-def replay(stream, spec, params: DetectorParams, trust_params=None, simple=True):
-    det = Detector(deepcopy(params))
+def replay(stream, spec, params, trust_params=None, simple=True, factory=None):
+    det = factory(params) if factory else Detector(deepcopy(params))
     tr = Trust(trust_params or TrustParams(), simple=simple)
     rows = []
     for step in stream:
@@ -28,11 +28,11 @@ def replay(stream, spec, params: DetectorParams, trust_params=None, simple=True)
     return rows
 
 
-def score_runs(runs, params, trust_params=None, simple=True, lam=2.0):
+def score_runs(runs, params, trust_params=None, simple=True, lam=2.0, factory=None):
     """runs: list of dict(stream, spec, scenario).  Returns objective J and its parts."""
     tp, quick, fp_n, fp_d = [], [], 0, 0
     for run in runs:
-        rows = replay(run["stream"], run["spec"], params, trust_params, simple)
+        rows = replay(run["stream"], run["spec"], params, trust_params, simple, factory)
         att = {c for c, (k, _) in run["spec"].items() if k not in ("shift", "honest")}
         for c in att:
             rr = [x for x in rows if x["cid"] == c]

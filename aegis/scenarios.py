@@ -29,6 +29,8 @@ def scenario(name, n=8, start=ATTACK_START, frac=None):
         "mimic_dyn": {a: ("mimic", {"level": "dyn", "start": start})},
         "mimic_full": {a: ("mimic", {"level": "full", "start": start})},
         "flip100_lie": {a: ("labelflip", {"frac": 1.0, "start": start, "lie": True})},
+        "flip100_liefeat": {a: ("labelflip", {"frac": 1.0, "start": start, "lie": "features"})},
+        "backdoor_liefeat": {a: ("backdoor", {"start": start - 1, "frac": 0.5, "lie": "features"})},
     }
     if name in S:
         return S[name]

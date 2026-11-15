@@ -24,12 +24,14 @@ from fedsec.federation import Config, Federation, decode, noise_vec
 from fedsec.model import build, evaluate, n_params, predict_logits, set_flat
 
 from . import attacks as A
-from .behaviour import FEATURES, Probe, hospital_features, sketch
+from .behaviour import FEATURES, Probe, _trig_probs, hospital_features, sketch
 from .chainpolicy import PolicyBridge
 from .controller import adaptive_policy, fixed_policy, policy_hash
 from fedsec.federation import model_hash
+from .adp import AdaptiveDP, mass_for_eps
 from .data import make_clients
 from .detector import Detector, DetectorParams, VARIANTS
+from .mpc import MPCDetector
 from .trust import SUSPICIOUS, TRUSTED, UNCERTAIN, Trust, TrustParams
 
 
@@ -55,6 +57,18 @@ class AegisConfig(Config):
     summary_noise: float = 0.0          # std of Gaussian noise on each normalised summary coordinate (0 = none)
     record_stream: bool = False         # keep the raw feature/sketch stream (offline detector tuning)
     chain_policy: bool = False          # evm / besu only: commit the policy and run the new contract functions
+    adp: str = "fixed"                  # adaptive DP schedule: fixed | uniform | backload | plateau  (aegis/adp.py)
+    adp_kw: dict = field(default_factory=dict)   # p, kappa, cap, floor, reserve, stall_thr
+    adp_eps: float = 8.0                # total (eps, delta) budget the schedule spends exactly
+    detector: str = "plain"             # plain | mpc (secret-shared monitor, aegis/mpc.py) | mpc_plain (same maths in clear)
+    mpc_kw: dict = field(default_factory=dict)   # scheme, k, t, quant_bits
+    zk_sketch: bool = False             # every hospital proves its claimed sketch matches its committed update (aegis/zkbeh.py)
+    unc_audit: float = 0.0              # early intervention: audit probability floor for UNCERTAIN hospitals (0 = off)
+    extra_feat: bool = False            # add the backdoor-trigger sensitivity feature "trig" to the summary
+
+
+def cfg_extra(f):
+    return f.cfg.extra_feat
 
 
 class AegisFederation(Federation):
@@ -70,7 +84,11 @@ class AegisFederation(Federation):
         self._round = 0
         self.adv = A.build_adversaries(cfg.adv, ctx_factory=lambda cid: self._ctx(cid, self._round), seed=cfg.seed)
         self.by_id = {c.cid: c for c in self.clients}
-        self.detector = Detector(DetectorParams(**{**{"comps": dict(VARIANTS[cfg.variant])}, **cfg.det})) if cfg.aegis else None
+        if cfg.aegis and cfg.detector != "plain":
+            self.detector = MPCDetector(cfg.det, use_mpc=(cfg.detector == "mpc"), seed=cfg.seed, **cfg.mpc_kw)
+        else:
+            self.detector = Detector(DetectorParams(**{**{"comps": dict(VARIANTS[cfg.variant])}, **cfg.det})) if cfg.aegis else None
+        self._zk_fail, self._base_trig = set(), None
         self.trust = Trust(TrustParams(**cfg.trust), simple=cfg.trust_simple) if cfg.aegis else None
         self.cids = [c.cid for c in self.clients]
         self.policy = fixed_policy(self.cids, cfg.audit_rate)
@@ -84,12 +102,24 @@ class AegisFederation(Federation):
         self.sem_fail = {}
         self.strikes, self._sem_ran, self._restored, self.policy_checks = {}, set(), set(), []
         self.bridge = None
+        self.adp = AdaptiveDP(cfg.adp, cfg.rounds, cfg.adp_eps, cfg.delta, z0=cfg.z, **cfg.adp_kw) if cfg.adp != "fixed" else None
         if cfg.chain_policy and self.contract is not None and getattr(self.contract, "backend", "sim") == "evm":
             self._wire_chain()
         if self.contract is not None and getattr(self.contract, "backend", "sim") == "sim":
             self.contract.select_audits = self._select_audits
             self._orig_report = self.contract.report_audit
             self.contract.report_audit = self._report_audit
+
+    # ------------------------------------------------------------ adaptive DP (same noise for EVERY hospital)
+    def _plan(self, n_cand):
+        cfg = self.cfg
+        if self.adp is None or cfg.dp != "distributed":
+            return super()._plan(n_cand)
+        if not self.adp.loss:
+            self.adp.observe(self.probe.val_loss(self.mon_model, self.w))
+        spent = max(mass_for_eps(self.eps(c), cfg.delta) for c in self.cids) if self._round > 0 else 0.0
+        z = self.adp.z(self._round, spent)
+        return z * cfg.clip / np.sqrt(min(self.h, n_cand)), "distributed"
 
     # ------------------------------------------------------------ hospital side
     def _ctx(self, cid, r):
@@ -105,8 +135,11 @@ class AegisFederation(Federation):
         self._upd[c.cid], self._rep[c.cid] = u, rep
         f = hospital_features(rep, self._w_pre, self.mon_model, self.probe, cfg.clip,
                               u_prev=self._prev_rep.get(c.cid), agg_prev=self._agg_dir,
-                              base_loss=self._base_loss, base_p=self._base_p)
-        sk = sketch(self.probe, rep)
+                              base_loss=self._base_loss, base_p=self._base_p, base_trig=self._base_trig)
+        feat_only_lie = adv is not None and adv.lie == "features" and adv.active(r)
+        sk = sketch(self.probe, u if feat_only_lie else rep)
+        if cfg.zk_sketch and not np.allclose(sk, sketch(self.probe, u), atol=1e-12):
+            self._zk_fail.add(c.cid)        # the linear-relation proof (aegis.zkbeh) cannot verify: forged sketch
         if cfg.summary_noise > 0:
             rng = np.random.RandomState(cfg.seed * 65537 + r * 101 + c.cid)
             f, sk = self._noisy(f, sk, rng)
@@ -167,7 +200,7 @@ class AegisFederation(Federation):
                 p = max(self.policy.get(cid, cfg.audit_rate), boost)
             else:
                 p = 1.0 if self.policy.get(cid, 0.0) >= 1.0 else rate
-            if u < p:
+            if u < p or cid in self._zk_fail:
                 chosen.append(cid)
         rd["audit_set"] = chosen
         ct.tx("select_audits", {"round": r, "set": chosen}, storage_bytes=32)
@@ -191,6 +224,8 @@ class AegisFederation(Federation):
 
     def _audit(self, r, cid, enc_x, rr, seed, beacon, sigma):
         ok, why = super()._audit(r, cid, enc_x, rr, seed, beacon, sigma)
+        if ok and cid in self._zk_fail:
+            return False, "forged summary: sketch proof failed"
         if not ok or self.cfg.norm_proof == "zk" or not self._needs_sem(cid):
             return ok, why
         clean = decode(enc_x, self.q) - (noise_vec(seed, beacon, sigma, self.d) if sigma > 0 else 0.0)
@@ -211,10 +246,10 @@ class AegisFederation(Federation):
         cfg = self.cfg
         f = hospital_features(clean, self._w_pre, self.mon_model, self.probe, cfg.clip,
                               u_prev=self._prev_rep.get(cid), agg_prev=self._agg_dir,
-                              base_loss=self._base_loss, base_p=self._base_p)
+                              base_loss=self._base_loss, base_p=self._base_p, base_trig=self._base_trig)
         claimed = self._claim[cid]
         if cfg.summary_noise == 0:
-            for k in ("norm", "dloss", "js"):
+            for k in ("norm", "dloss", "js") + (("trig",) if "trig" in claimed else ()):
                 if abs(f[k] - claimed[k]) > 1e-3 + 1e-3 * abs(f[k]):
                     return False, f"claimed {k} does not match the opened update", f["dloss"]
         ref = np.array([self._claim[c]["dloss"] for c in self._claim if c != cid])
@@ -238,6 +273,8 @@ class AegisFederation(Federation):
         self._sem_ran, self._restored = set(), set()
         self._base_loss = self.probe.val_loss(self.mon_model, self._w_pre)
         self._base_p = self.probe.probs(self.mon_model, self._w_pre)
+        self._base_trig = _trig_probs(self.mon_model, self.probe, self._w_pre) if cfg_extra(self) else None
+        self._zk_fail = set()
         states = dict(self.trust.state) if self.trust else {}
         self.policy_log.append({"round": r, "policy": dict(self.policy), "hash": policy_hash(r, self.policy, states)})
         rec = super().run_round(r)
@@ -246,6 +283,8 @@ class AegisFederation(Federation):
 
     def _end(self, r, rec):
         cfg = self.cfg
+        if self.adp is not None:
+            self.adp.observe(self.probe.val_loss(self.mon_model, self.w))
         ids = sorted(self._upd)
         banned = set(rec.get("refused", {}))
         failed = set(rec.get("audit_failed", []))
@@ -282,7 +321,8 @@ class AegisFederation(Federation):
                               "in_aggregate": (not rec.get("rejected")) and c not in failed and c not in banned,
                               "banned": c in banned or (self.contract is not None and self.contract.clients[c]["banned"]),
                               "p_audit": self.policy.get(c, np.nan),
-                              **{f"f_{k}": self._claim[c][k] for k in FEATURES}})
+                              **{f"f_{k}": self._claim[c][k] for k in FEATURES},
+                              **({"f_trig": self._claim[c]["trig"]} if "trig" in self._claim[c] else {})})
         for c in ids:
             self._prev_rep[c] = self._rep[c]
         delta = self.w - self._w_pre
@@ -299,6 +339,10 @@ class AegisFederation(Federation):
                 for c, s in self.trust.state.items():
                     if s == SUSPICIOUS:
                         self.policy[c] = 1.0
+        if cfg.aegis and cfg.act and cfg.unc_audit > 0 and self.trust is not None:
+            for c, st in self.trust.state.items():
+                if st == UNCERTAIN:
+                    self.policy[c] = max(self.policy.get(c, 0.0), cfg.unc_audit)
         rec["aegis"] = {c: {"R": out[c]["R"], "state": self.trust.state[c]} for c in out}
 
     def _chain_record(self, r, ids, out, old_state):
@@ -322,7 +366,9 @@ class AegisFederation(Federation):
         res = super().result()
         res["aegis"] = {"alog": self.alog, "vlog": self.vlog, "policy_log": self.policy_log, "stream": self.stream,
                         "beh_eps": {c: a.eps() if a.steps else 0.0 for c, a in self.beh_acct.items()},
-                        "states": dict(self.trust.state) if self.trust else {}}
+                        "states": dict(self.trust.state) if self.trust else {},
+                        "adp_log": list(self.adp.log) if self.adp is not None else [],
+                        "mpc_cost": self.detector.cost() if hasattr(self.detector, "cost") else {}}
         bd = [a for a in self.adv.values() if a.kind == "backdoor"]
         if bd:
             Xneg = self.Xte[self.yte == 0]
