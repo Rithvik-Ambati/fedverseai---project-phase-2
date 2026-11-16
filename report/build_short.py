@@ -95,6 +95,31 @@ def tables():
     write("s_vis", vis)
 
 
+
+def tables2():
+    sysn = [("FedAvg", "FedAvg"), ("Krum", "Krum"), ("Multi-Krum", "Multi-Krum"), ("Coord. median", "coord. median"), ("Trimmed mean", "trimmed mean"),
+            ("FLTrust (needs root set)", "FLTrust$^\dagger$"), ("Original (SecAgg+DP+ledger)", "Original platform"), ("Aegis-FL", "Aegis-FL")]
+    rows = []
+    for k, lab in sysn:
+        rows.append([lab, rp.V("e7_baselines", "acc", ".3f", system=k, scenario="honest"), rp.V("e7_baselines", "acc", ".3f", system=k, scenario="flip100"),
+                     rp.V("e7_baselines", "acc", ".3f", system=k, scenario="replace"), rp.V("e7_baselines", "asr", ".2f", system=k, scenario="backdoor")])
+    write("s_base", wrap_table(rows, ["method", "acc honest", "acc flip100", "acc replace", "backdoor ASR"], "lrrrr",
+        "Baselines (E7), 8 hospitals. Krum, median, trimmed mean and FLTrust$^\dagger$ need individual updates and do not run under secure aggregation or DP; FLTrust also needs a clean root set. Higher accuracy and lower ASR are better.", "tab:base"))
+    lad = [("A0 original platform", "A0 original"), ("A1 Phase-1 Aegis-FL", "A1 Aegis-FL (Phase 1)"), ("A2 + trigger feature", "A2 + trigger feature"),
+           ("A3 + early intervention", "A3 + early intervention"), ("A4 + adaptive DP", "A4 + adaptive DP"), ("A5 + ZK sketch proof", "A5 + ZK sketch proof"),
+           ("A6 MPC monitor replaces plaintext detector", "A6 secret-shared monitor")]
+    rows = []
+    for k, lab in lad:
+        r = [lab]
+        for sc, m, f in (("flip100", "det_ban", ".2f"), ("backdoor", "det_flag", ".2f"), ("shift", "fp_ban", ".2f"), ("honest", "fp_ban", ".2f"), ("flip100_lie", "det_ban", ".2f")):
+            try:
+                r.append(rp.V("2:e17_ablation", m, f, system=k, scenario=sc))
+            except Exception:
+                r.append("--")
+        rows.append(r)
+    write("s_abl", wrap_table(rows, ["configuration", "flip100 ban", "backdoor flag", "shift FP ban", "honest FP ban", "forged ban"], "lrrrrr",
+        "Phase-2 ablation ladder (E17): each row adds one mechanism. Increments are mixed, and the secret-shared monitor has the highest false-ban rate.", "tab:abl"))
+
 # ------------------------------------------------------------------ figures
 def panel_label(ax, t):
     ax.text(-0.02, 1.08, t, transform=ax.transAxes, fontsize=8, fontweight="bold")
@@ -228,6 +253,7 @@ def render():
 
 if __name__ == "__main__":
     tables()
+    tables2()
     fig_arch()
     fig_main()
     fig_phase2()

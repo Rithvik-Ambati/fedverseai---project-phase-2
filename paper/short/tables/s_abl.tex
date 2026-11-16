@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Phase-2 ablation ladder (E17): each row adds one mechanism. Increments are mixed, and the secret-shared monitor has the highest false-ban rate.}
+\label{tab:abl}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lrrrrr}
+\toprule
+configuration & flip100 ban & backdoor flag & shift FP ban & honest FP ban & forged ban \\
+\midrule
+A0 original & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+A1 Aegis-FL (Phase 1) & 0.30 & 0.00 & 0.10 & 0.00 & 0.00 \\
+A2 + trigger feature & 0.40 & 0.70 & 0.00 & 0.00 & 0.10 \\
+A3 + early intervention & 0.40 & 0.70 & 0.10 & 0.00 & 0.10 \\
+A4 + adaptive DP & 0.60 & 0.70 & 0.20 & 0.00 & 0.10 \\
+A5 + ZK sketch proof & 0.60 & 0.70 & 0.20 & 0.00 & 1.00 \\
+A6 secret-shared monitor & 0.50 & 0.30 & 0.30 & 0.40 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

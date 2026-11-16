@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Baselines (E7), 8 hospitals. Krum, median, trimmed mean and FLTrust$^\dagger$ need individual updates and do not run under secure aggregation or DP; FLTrust also needs a clean root set. Higher accuracy and lower ASR are better.}
+\label{tab:base}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lrrrr}
+\toprule
+method & acc honest & acc flip100 & acc replace & backdoor ASR \\
+\midrule
+FedAvg & 0.816 & 0.820 & 0.820 & 0.36 \\
+Krum & 0.759 & 0.771 & 0.774 & 0.39 \\
+Multi-Krum & 0.813 & 0.818 & 0.818 & 0.16 \\
+coord. median & 0.815 & 0.812 & 0.811 & 0.31 \\
+trimmed mean & 0.818 & 0.817 & 0.816 & 0.22 \\
+FLTrust$^\dagger$ & 0.806 & 0.810 & 0.810 & 0.22 \\
+Original platform & 0.795 & 0.783 & 0.776 & 0.37 \\
+Aegis-FL & 0.796 & 0.788 & 0.789 & 0.38 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
