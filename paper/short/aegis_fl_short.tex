@@ -136,7 +136,9 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 \label{fig:main}
 \end{figure*}
 
-\textbf{Backdoors and baselines (Fig.~\ref{fig:main}c).} \textbf{The backdoor is not mitigated:} attack success is 0.38 with Aegis-FL against 0.37 for the original platform. The robust aggregators do better (Multi-Krum 0.16, FLTrust 0.22, trimmed mean 0.22), but they inspect individual updates and so do not run under secure aggregation or DP. \textbf{Collusion and mimicry.} Detection collapses at 40\% colluders (12\% banned at 16 hospitals), and mimicking attackers evade the Phase-1 detector. \textbf{Protecting the behaviour channel costs detection:} with noise $s=0.1$ on the summaries, flip100 bans drop from 35\% to 0\%. \textbf{Forged summaries} evade the risk-gated configuration (ban 0\%) but not verify-all-audited (95\%). \textbf{Overhead.} A summary is 152 bytes per hospital per round; detector time is 3.23 ms per round at 8 and 147 ms at 64 hospitals.
+\input{tables/s_base}
+
+\textbf{Backdoors and baselines (Table~\ref{tab:base}, Fig.~\ref{fig:main}c).} \textbf{The backdoor is not mitigated:} attack success is 0.38 with Aegis-FL against 0.37 for the original platform. The robust aggregators do better (Multi-Krum 0.16, FLTrust 0.22, trimmed mean 0.22), but they inspect individual updates and so do not run under secure aggregation or DP. \textbf{Collusion and mimicry.} Detection collapses at 40\% colluders (12\% banned at 16 hospitals), and mimicking attackers evade the Phase-1 detector. \textbf{Protecting the behaviour channel costs detection:} with noise $s=0.1$ on the summaries, flip100 bans drop from 35\% to 0\%. \textbf{Forged summaries} evade the risk-gated configuration (ban 0\%) but not verify-all-audited (95\%). \textbf{Overhead.} A summary is 152 bytes per hospital per round; detector time is 3.23 ms per round at 8 and 147 ms at 64 hospitals.
 
 \section{Results: Phase-2 Extensions}\label{sec:eval2}
 \textbf{Adaptive DP.} Accounting holds by construction (maximum $\eps$ 7.97, never above budget). The accuracy gain over fixed noise is small and not significant (honest: +0.007, $p=0.333$), and convergence is \emph{slower} (accuracy AUC 0.767 vs.\ 0.786). The plateau schedule is no better than fixed noise, and membership inference stays near chance for every system (AUC 0.515 fixed, 0.511 adaptive), so the privacy comparison rests on the accounting only.
@@ -144,6 +146,10 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 \textbf{Secret-shared monitor.} It flags 95\% of flip100 attackers against 75\% for the plaintext detector and matches its clear-text twin (90\%) up to fixed-point rounding, but with more false flags on honest hospitals (1.5\% vs.\ 0.0\%) and the highest false-ban rate in the ablation. It tolerates summary noise up to $s=0.1$ and collapses at $s=0.25$; the plaintext detector collapses from $s=0.1$ (Fig.~\ref{fig:phase2}b). Leakage regressions give held-out $R^2\le0$ on every channel, \emph{including} the plaintext channel, so we do not claim an empirical privacy advantage.
 
 \textbf{ZK proof, trigger feature and early intervention.} The proof catches fully forged sketches (ban 100\%) but not forged nonlinear features (0\%); verify-all-audited still catches them (90\%). Proof generation takes 261 ms and verification 234 ms. The trigger feature raises backdoor flags from 5\% to 65\%, but backdoor success only falls from 0.402 to 0.348 ($p=0.330$). Early intervention helps alternating collusion (ban 0.16 to 0.39, $p<0.001$) but not plain collusion.
+
+\input{tables/s_abl}
+
+Table~\ref{tab:abl} adds one mechanism at a time. The trigger feature, ZK proof and adaptive DP each move one metric in the intended direction, but increments are mixed: shift false bans rise from 0.10 to 0.20 by A4, and the secret-shared monitor (A6) has the highest honest false-ban rate. Accuracy of Aegis-FL and the original platform stays within about 0.01 of each other in every scenario of Table~\ref{tab:base}, below FedAvg and most robust baselines (not Krum), which need individual updates and so run without secure aggregation or DP.
 
 \begin{figure*}[t]
 \centering
