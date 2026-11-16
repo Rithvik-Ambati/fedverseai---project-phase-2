@@ -72,7 +72,17 @@ Cross-silo federated learning (FL) lets hospitals train a shared model without p
 \textbf{Contributions.} (1) Per-hospital behaviour summaries with a stated trust boundary; (2) a heterogeneity-adjusted detector with quarantined baselines; (3) trust states that trigger \emph{verification, not punishment}, and a budgeted audit controller; (4) a contract extension that commits the audit policy before the beacon and proves constraint compliance (not correctness of the risk estimate); (5) Phase-2 privacy extensions (adaptive DP, secret-shared monitoring, a linear-sketch proof); (6) an evaluation with paired tests that reports negative results. The paper is deliberately honest about scope: Table~\ref{tab:claims} lists which claims our experiments support.
 
 \section{Related Work}
-\textbf{Verifiable and private FL.} Secure aggregation \cite{bonawitz2017}, R\'enyi accounting \cite{mironov2017} and distributed DP \cite{kairouz2021dp} underlie the base platform. RoFL \cite{burkhalter2021} and PINE \cite{rothblum2023} verify norm bounds under secure aggregation; VOSA \cite{wang2023vosa} verifies aggregation; blockchain-FL systems log or verify rounds \cite{chhetri2023,kalapaaking2023,kasyap2023}. None we read commits an adaptive \emph{audit policy}. \textbf{Robust aggregation.} Krum \cite{blanchard2017}, median and trimmed mean need individual updates and cannot run under secure aggregation; FLTrust \cite{cao2021fltrust} needs a clean root set. We compare with both. \textbf{Adaptive trust and verifiability.} Palit \cite{palit2025trust} learns trust with a deep Q-network; Lesaignoux et al.\ \cite{lesaignoux2026verifiable} make cosine-based exclusion verifiable. We did not re-implement either and make no numerical comparison with them or with any other published system; our trust layer drives \emph{audit probabilities}, not aggregation weights. Kiani et al.\ \cite{kiani2025time} motivate adaptive privacy spending; our schedule is our own simple one. \textbf{Earlier work from our institution} covers label-flipping mitigation across FL frameworks \cite{anusuya2024fedassess} and blockchain-based FL for healthcare \cite{rajagopal2024blockchainfl,renuka2024sustainable}, the attack family and ledger setting of this paper; we know these only from their titles and listings and do not compare numerically.
+\textbf{Verifiable and private FL.} Federated averaging \cite{mcmahan2017} keeps raw data local, but individual updates can still leak information. Secure aggregation \cite{bonawitz2017} hides each update from the server, DP-SGD and R\'enyi accounting \cite{abadi2016,mironov2017,balle2020} bound what the trained model reveals, and distributed DP \cite{kairouz2021dp} lets the hospitals add the noise themselves; these form our base platform. Hiding updates makes them hard to audit, so a line of work verifies properties of hidden updates. RoFL \cite{burkhalter2021} and PINE \cite{rothblum2023} prove norm bounds under secure aggregation; VOSA \cite{wang2023vosa} verifies the aggregation itself; zero-knowledge model filtering \cite{xing2024} filters Byzantine clients. Blockchain-FL systems log or verify rounds on a ledger \cite{chhetri2023,kalapaaking2023,kasyap2023,jin2023}. These checks establish that an update is bounded or that a sum is correct; none of those we read commits an adaptive \emph{audit policy} or targets the direction of an update, which is what a label-flipper inside the bound changes.
+
+\textbf{Robust aggregation and trust bootstrapping.} Krum \cite{blanchard2017}, coordinate-wise median and trimmed mean defend by inspecting individual updates, and therefore cannot run under secure aggregation. FLTrust \cite{cao2021fltrust} scores each update by its cosine to a server update computed on a small clean root dataset; it also needs individual updates and a trusted root set. We compare against both families (Table~\ref{tab:base}) and show that they are stronger on backdoors, which is why we present Aegis-FL as complementary to secure aggregation rather than a replacement for robust aggregation.
+
+\textbf{Adaptive trust and verifiable robustness.} Palit \cite{palit2025trust} treats the defence as a sequential decision problem and updates client trust with a deep Q-network; Lesaignoux et al.\ \cite{lesaignoux2026verifiable} make cosine-based outlier exclusion publicly verifiable with commitments and zero-knowledge proofs. Both are close to our trust and verifiability parts. We did not re-implement either and make no numerical comparison with them or with any other published system. Our setting differs in three ways we can state precisely: detection uses per-hospital quarantined baselines plus a cross-hospital offset (cross-silo heterogeneity), the trust layer drives \emph{audit probabilities} instead of aggregation weights, and the policy is committed on chain before the round's randomness exists.
+
+\textbf{Adaptive privacy spending.} Kiani et al.\ \cite{kiani2025time} show that spending the privacy budget unevenly over rounds can improve utility. Section~\ref{sec:phase2} implements a simple schedule of this kind with an exact accounting argument and Section~\ref{sec:eval2} evaluates it; it is our own schedule, not their algorithm, and our result is mostly negative.
+
+\textbf{Other systems we could not compare.} FLAURA \cite{flaura2026} (adaptive trust and representation-based robust aggregation; known to us only by title and summary, no authors listed) and FedDefender \cite{gill2023feddefender} (neuron-activation testing against backdoors) are related; no code was available to us.
+
+\textbf{Earlier work from our institution.} FedAssess \cite{anusuya2024fedassess} analyses communication and security algorithms across FL frameworks together with a mitigation of the label-flipping attack, the attack family our monitor targets (E1); Rajagopal et al.\ \cite{rajagopal2024blockchainfl} survey blockchain-integrated FL for IoT-based healthcare; and Renuka et al.\ \cite{renuka2024sustainable} present a privacy-preserving blockchain-based FL framework for smart healthcare, the same application area and ledger setting as our base platform. We know these three works from their titles and publication listings and do not compare numerically. Aegis-FL adds a behavioural layer, trust states and a committed audit policy to the secure-aggregation and ledger setting they share.
 
 \section{System and Threat Model}\label{sec:threat}
 $n$ hospitals train a shared model; a server aggregates under secure aggregation and sees only the sum; a contract on a ledger stores commitments, policy and strikes; an auditor (trusted, a single point of failure) can open an update and recompute its summary. Attackers control up to a fraction of hospitals and know the detector. Assumptions: (A1) the server sees only the aggregate; summaries go to the auditor; (A2) a summary is a \emph{claim}, binding only when an audit opens the committed update and recomputes it, so a liar is caught with the audit probability; (A3) the auditor is trusted not to leak summaries and to follow the policy, which the contract checks only as \emph{constraints}; (A4) auditor and server do not collude with hospitals, and a public validation set and probe set exist; (A5) suspected hospitals never receive weaker DP. We claim no universal detection, and the behaviour channel is not covered by the DP accountant unless noised. The base platform proves norm compliance, aggregate correctness and privacy accounting; it cannot say anything about the \emph{direction} of an update, which is the gap Aegis-FL targets.
@@ -88,6 +98,8 @@ $n$ hospitals train a shared model; a server aggregates under secure aggregation
 \textbf{Summaries.} Each hospital claims six features per round: clipped norm, cosine to its previous update, cosine to the last aggregate, change in public-validation loss, prediction drift on a public probe set, and a random sketch of the update. Audit recomputes them from the committed update.
 
 \textbf{Detector.} For each hospital, an EWMA baseline of every feature is kept and \emph{quarantined}: it stops updating while the hospital is not trusted, so an attacker cannot drag it. Risk combines a within-hospital score $z^T$ and a cross-hospital score $z^X$ against a robust crowd reference, with a heterogeneity offset $z^H$ so that a hospital that was always different is not suspicious by itself. A coordination score for colluders was tried and gave no benefit (E4).
+
+\textbf{Risk score.} Each feature gives a robust $z$ against the relevant reference; a family score $s_c$ is the largest adverse $z$ in the family, capped at 8. Risk is $R=\sigma\big((\sum_c w_c s_c-b)/\tau\big)$ with $\tau=0.8$ and weights $w_c$ and offset $b$ chosen on the tuning seeds only. The cross-hospital score $z^X$ needs no history, so it is the only family that can see an attacker that was malicious from round 0. Because the detector flags a hospital without proving anything, a flag changes only the hospital's audit and verification probability.
 
 \textbf{Trust and verification.} States are Trusted, Uncertain, Suspicious. Uncertain and Suspicious hospitals are \emph{semantically verified}: an audit that also fails the update if it raises public-validation loss well above the other hospitals' claimed values, or if the recomputed summary does not match the claim. A semantic failure is a strike; the second strike, or a forged summary, bans; risk alone never bans.
 
@@ -124,6 +136,8 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 \textbf{Detection (Table~\ref{tab:main}, Fig.~\ref{fig:main}a).} The base platform bans none of the in-bound attackers. Aegis-FL bans 35\% of flip100 ($p=0.008$), 30\% of flip50 and 50\% of sign-flip attackers, with a false-flag rate of 0.3\% on honest hospitals. Quarter-strength flipping is mostly missed (5\% banned, $p=0.317$). Attackers still reach the aggregate in 6.30 of 7 rounds before a ban (9.00 for the original platform). \textbf{Final accuracy is not significantly improved} (flip100: +0.005, $p=0.778$).
 
 \input{tables/s_main}
+
+\textbf{False positives on honest, non-IID hospitals (E2).} Honest hospitals with different data distributions are banned in 0.1\% of hospital-runs at 8 hospitals and 1.9\% at 16. A legitimate label-prior shift (a hospital whose local prevalence suddenly becomes 85\% positive) is the hardest benign case, and is banned in 0.0\% of such hospitals at 8 hospitals; the base-rate of false bans in the other benign scenarios is in Table~\ref{tab:audit}.
 
 \textbf{Audit efficiency (Table~\ref{tab:audit}, Fig.~\ref{fig:main}b).} At 16 hospitals and equal expected audits, trust-driven Aegis-FL bans 33\% of attackers at a 10\% budget against 4\% for uniform audits, and exposes fewer honest updates. The gain comes from trust states and semantic verification: risk-proportional \emph{allocation} adds nothing over trust-driven fixed audits (41\% vs.\ 33\% at 10\%). The 25\% adaptive row has a small false-ban rate on honest or shifted data.
 
@@ -213,6 +227,10 @@ G. Rothblum \emph{et al.}, ``PINE: Efficient norm-bound verification for secret-
 I. Mironov, ``R\'enyi differential privacy,''
 in \emph{Proc. IEEE 30th Comput. Secur. Found. Symp. (CSF)}, 2017, pp. 263--275.
 
+\bibitem{balle2020}
+B. Balle, G. Barthe, M. Gaboardi, J. Hsu, and T. Sato, ``Hypothesis testing interpretations and R\'enyi differential privacy,''
+in \emph{Proc. 23rd Int. Conf. Artif. Intell. Statist. (AISTATS)}, 2020, pp. 2496--2506.
+
 \bibitem{kairouz2021dp}
 P. Kairouz, Z. Liu, and T. Steinke, ``The distributed discrete Gaussian mechanism for federated learning with secure aggregation,''
 in \emph{Proc. 38th Int. Conf. Mach. Learn. (ICML)}, 2021, pp. 5201--5212.
@@ -226,9 +244,16 @@ A. P. Kalapaaking, I. Khalil, M. S. Rahman, M. Atiquzzaman, X. Yi, and M. Almash
 H. Kasyap and S. Tripathy, ``Privacy-preserving and Byzantine-robust federated learning framework using permissioned blockchain,''
 \emph{Expert Syst. Appl.}, 2023.
 
+\bibitem{jin2023}
+R. Jin, J. Hu, G. Min, and J. Mills, ``Lightweight blockchain-empowered secure and efficient federated edge learning,''
+\emph{IEEE Trans. Comput.}, 2023.
+
 \bibitem{wang2023vosa}
 Y. Wang, A. Zhang, S.-L. Wu, and S. Yu, ``VOSA: Verifiable and oblivious secure aggregation for privacy-preserving federated learning,''
 \emph{IEEE Trans. Dependable Secure Comput.}, vol. 20, no. 5, pp. 3601--3616, 2023.
+
+\bibitem{xing2024}
+Z. Xing \emph{et al.}, ``No vandalism: Privacy-preserving and Byzantine-robust federated learning,'' arXiv:2406.01080, 2024.
 
 \bibitem{blanchard2017}
 P. Blanchard, E. M. El Mhamdi, R. Guerraoui, and J. Stainer, ``Machine learning with adversaries: Byzantine tolerant gradient descent,''
