@@ -198,6 +198,15 @@ Table~\ref{tab:prf} gives the per-scenario view of this comparison: the MPC moni
 
 \textbf{ZK proof, trigger feature and early intervention.} The proof catches fully forged sketches (ban 100\%) but not forged nonlinear features (0\%); verify-all-audited still catches them (90\%). Proof generation takes 261 ms and verification 234 ms. The trigger feature raises backdoor flags from 5\% to 65\%, but backdoor success only falls from 0.402 to 0.348 ($p=0.330$). Early intervention helps alternating collusion (ban 0.16 to 0.39, $p<0.001$) but not plain collusion.
 
+Fig.~\ref{fig:extra} gives three further views. In (a) the adaptive schedule starts below fixed noise and reaches a similar level by the end of training, consistent with the lower accuracy AUC reported above. In (b), a full label-flipper is banned after 3.3 rounds on average and a quarter-strength flipper only after 8.0 (in the few runs where it is banned at all); attackers still reach the aggregate in 6.3 rounds before the ban, against 9.0 for the original platform, so detection is fast but not instantaneous. In (c) the leakage probe recovers nothing beyond a constant predictor from any channel, including the plaintext channel (R$^2$ = -0.216 for features and sketch, -0.009 for the secret-shared output); the probe is linear, so this is an absence of evidence of leakage, not a proof of privacy.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{S4_extra.png}
+\caption{Further views. (a) Test accuracy per round, mean over seeds with standard-error band, fixed versus adaptive noise on honest data; (b) rounds until a ban and attacker rounds that reach the aggregate, per attack (ban time is averaged over runs in which a ban occurred); (c) held-out $R^2$ of a linear leakage probe on each shared channel (0 = no better than a constant predictor); no channel exceeds zero.}
+\label{fig:extra}
+\end{figure*}
+
 \input{tables/s_abl}
 
 Table~\ref{tab:abl} adds one mechanism at a time. The trigger feature, ZK proof and adaptive DP each move one metric in the intended direction, but increments are mixed: shift false bans rise from 0.10 to 0.20 by A4, and the secret-shared monitor (A6) has the highest honest false-ban rate. Accuracy of Aegis-FL and the original platform stays within about 0.01 of each other in every scenario of Table~\ref{tab:base}, below FedAvg and most robust baselines (not Krum), which need individual updates and so run without secure aggregation or DP.

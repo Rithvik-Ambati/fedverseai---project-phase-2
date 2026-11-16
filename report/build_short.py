@@ -273,6 +273,50 @@ def fig_phase2():
     plt.close(fig)
 
 
+
+def fig_extra():
+    import ast
+    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.1), gridspec_kw={"width_ratios": [1.0, 1.0, 1.15]})
+    d = rp._df("2:e11_adaptive_dp")
+    d = d[d.scenario == "honest"]
+    for sysn, col, lab in (("Fixed noise", GREY, "fixed noise"), ("Adaptive: backload", BLUE, "adaptive (back-loaded)")):
+        cur = np.array([ast.literal_eval(c) for c in d[d.system == sysn].acc_curve], dtype=float)
+        m = np.nanmean(cur, axis=0)
+        sd = np.nanstd(cur, axis=0, ddof=1) / np.sqrt(cur.shape[0])
+        x = np.arange(1, len(m) + 1)
+        axs[0].plot(x, m, color=col, lw=1.2, label=lab)
+        axs[0].fill_between(x, m - sd, m + sd, color=col, alpha=0.2, lw=0)
+    axs[0].set_xlabel("round")
+    axs[0].set_ylabel("test accuracy")
+    axs[0].set_title("(a) adaptive vs fixed DP noise")
+    axs[0].legend(frameon=False, loc="lower right")
+    sc = [("flip100", "flip100"), ("flip50", "flip50"), ("flip25", "flip25"), ("signflip1", "sign-flip"), ("replace", "replace")]
+    x = np.arange(len(sc))
+    t = [mean("e1_poisoning", "ttd_ban", scenario=s_, system="Aegis-FL") for s_, _ in sc]
+    ar = [mean("e1_poisoning", "attack_rounds_in_agg", scenario=s_, system="Aegis-FL") for s_, _ in sc]
+    ao = [mean("e1_poisoning", "attack_rounds_in_agg", scenario=s_, system="Original") for s_, _ in sc]
+    axs[1].bar(x - 0.27, ao, 0.27, color=GREY, label="attacker rounds in aggregate, original")
+    axs[1].bar(x, ar, 0.27, color=BLUE, label="attacker rounds in aggregate, Aegis-FL")
+    axs[1].bar(x + 0.27, np.nan_to_num(t), 0.27, color=ORANGE, label="rounds until ban (banned runs)")
+    axs[1].set_xticks(x)
+    axs[1].set_xticklabels([l for _, l in sc], rotation=30)
+    axs[1].set_ylabel("rounds")
+    axs[1].set_ylim(0, 15)
+    axs[1].set_title("(b) detection latency, 8 hospitals")
+    axs[1].legend(frameon=False, fontsize=5.0, loc="upper left")
+    lk = rp._df("2:e19_leakage")
+    names = [("no information (constant predictor)", "no information"), ("features + sketch (Phase-1 channel)", "plaintext\nfeatures+sketch"),
+             ("features only", "features only"), ("sketch only", "sketch only"), ("MPC output (one score per hospital)", "secret-shared\noutput")]
+    vals = [float(lk[lk.channel == k].r2_test.mean()) for k, _ in names]
+    axs[2].barh([l for _, l in names], vals, color=[GREY, BLUE, BLUE, BLUE, TEAL])
+    axs[2].axvline(0, color="#222", lw=0.8)
+    axs[2].set_xlabel("held-out R$^2$")
+    axs[2].set_title("(c) leakage test")
+    axs[2].invert_yaxis()
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "S4_extra.png"), bbox_inches="tight", dpi=220)
+    plt.close(fig)
+
 # ------------------------------------------------------------------ render
 def render():
     src = open(os.path.join(S, "short.tex.in"), encoding="utf-8").read()
@@ -310,5 +354,6 @@ if __name__ == "__main__":
     fig_arch()
     fig_main()
     fig_phase2()
+    fig_extra()
     if os.path.exists(os.path.join(S, "short.tex.in")):
         render()
