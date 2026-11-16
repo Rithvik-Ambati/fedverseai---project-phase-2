@@ -163,24 +163,38 @@ def panel_label(ax, t):
 
 
 def fig_arch():
-    fig, ax = plt.subplots(figsize=(7.2, 1.9))
+    from matplotlib.patches import FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(7.2, 3.2))
     ax.axis("off")
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    boxes = [(0.00, 0.50, 0.16, 0.42, "Hospitals\ntrain, clip, add noise\n$z_t$ public schedule\nclaim summary", TEAL),
-             (0.20, 0.50, 0.18, 0.42, "Secure aggregation\n+ DP (Phase 1)\nserver sees the\nsum only", GREY),
-             (0.42, 0.50, 0.18, 0.42, "Secret-shared monitor\n3 validators (Phase 2)\nreveals crowd stats +\none score / hospital", BLUE),
-             (0.64, 0.50, 0.17, 0.42, "Auditor: detector\nrisk + confidence\ntrust states\naudit controller", ORANGE),
-             (0.85, 0.50, 0.15, 0.42, "Ledger contract\npolicy committed\nbefore beacon;\nverifyPolicy", RED)]
-    for x, y, w, h, t, c in boxes:
-        ax.add_patch(plt.Rectangle((x, y), w, h, color=c, alpha=0.95))
-        ax.text(x + w / 2, y + h / 2, t, color="white", ha="center", va="center", fontsize=5.9)
-    for x0, x1 in ((0.16, 0.20), (0.38, 0.42), (0.60, 0.64), (0.81, 0.85)):
-        ax.annotate("", xy=(x1, 0.71), xytext=(x0, 0.71), arrowprops=dict(arrowstyle="->", lw=1.1))
-    ax.text(0.5, 0.30, "audit / verification with probabilities set by trust state; opened updates checked against commitments and the sketch proof", ha="center", fontsize=6.4)
-    ax.annotate("", xy=(0.08, 0.40), xytext=(0.72, 0.40), arrowprops=dict(arrowstyle="->", lw=1.0, color="#444", connectionstyle="arc3,rad=0"))
-    ax.text(0.5, 0.10, "Not protected / not proved: behaviour channel is not DP; validators are semi-honest; the proof covers the linear sketch only.", ha="center", fontsize=6.2, style="italic")
-    fig.savefig(os.path.join(FIG, "S0_arch.png"), bbox_inches="tight", dpi=220)
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 46)
+
+    def box(x, y, w, h, title, body, col, dashed=False):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.2,rounding_size=1.2", fc=col, ec="#222" if dashed else "none",
+                                    ls="--" if dashed else "-", lw=0.9 if dashed else 0))
+        ax.text(x + w / 2, y + h - 1.8, title, color="white", ha="center", va="top", fontsize=6.6, fontweight="bold")
+        ax.text(x + w / 2, y + h - 6.0, body, color="white", ha="center", va="top", fontsize=5.5, linespacing=1.3)
+
+    def arrow(x0, y0, x1, y1, txt=None, tx=None, ty=None, col="#333"):
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>", lw=1.0, color=col))
+        if txt:
+            ax.text(tx, ty, txt, fontsize=5.2, ha="center", va="center", color=col, style="italic",
+                    bbox=dict(fc="white", ec="none", pad=0.6))
+
+    box(1, 26, 21, 18, "Hospitals", "train, clip to C\nadd DP noise share\ncommit update\nclaim 6-feature summary", TEAL)
+    box(31, 32, 19, 12, "Secure aggregation", "masks + dropout\nrecovery", GREY)
+    box(59, 32, 15, 12, "Server", "sees ONLY the\naggregate", "#6c7a89")
+    box(80, 6, 19, 38, "Ledger contract", "commitments, beacon\ncommitPolicy\n(before the beacon)\nverifyPolicy: bounds,\nbudget, eps cap\nstrikes and bans\nR\u00e9nyi accountant", RED)
+    box(31, 6, 41, 20, "Auditor (Aegis-FL)", "behaviour detector: EWMA baselines with quarantine,\ncrowd offset  ->  risk R and confidence\ntrust states: Trusted / Uncertain / Suspicious\nbudgeted audit controller + semantic verification", ORANGE)
+    box(1, 3, 21, 18, "Phase 2 (optional)", "adaptive noise z_t\n3 validators: shared\nmonitor, semi-honest\nZK proof: sketch = Au", BLUE, dashed=True)
+    arrow(22, 38, 31, 38, "masked", 26.5, 41)
+    arrow(50, 38, 59, 38, "sum", 54.5, 41)
+    arrow(74, 38, 80, 38, "agg.", 77, 41)
+    arrow(22, 28, 33, 24, "claimed summary", 20.5, 25, "#444")
+    arrow(72, 18, 80, 18, "policy", 76, 21, "#444")
+    arrow(22, 10, 31, 10, "scores", 26.5, 13, "#444")
+    ax.text(50, 1.2, "Audits open the committed update and recompute the claimed summary; the server never sees a summary or an individual update.", ha="center", fontsize=5.3, style="italic")
+    fig.savefig(os.path.join(FIG, "S0_arch.png"), bbox_inches="tight", dpi=240)
     plt.close(fig)
 
 

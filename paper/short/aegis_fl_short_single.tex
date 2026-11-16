@@ -89,14 +89,17 @@ $n$ hospitals train a shared model; a server aggregates under secure aggregation
 
 \textbf{Adversaries.} We consider up to $k<n/2$ malicious hospitals, each inside the norm bound unless stated: (i) \emph{label flipping} on a fraction $p\in\{0.25,0.5,1\}$ of local labels (flip25/50/100); (ii) sign-flipping and (iii) \emph{model replacement} within the bound, heading straight for a converged flipped-label model with norm saturating the bound; (iv) \emph{gradual drift} from honest to flipped; (v) \emph{sleeper}, honest for several rounds first; (vi) \emph{backdoor}, a trigger value on one feature with target label 1; (vii) \emph{adaptive mimicry}, choosing the strongest poison whose features stay near the attacker's own history; (viii) \emph{collusion}; and in Phase 2 (ix) \emph{forged summaries}. A \emph{benign stress test}, an honest hospital whose local prevalence suddenly becomes 85\% positive, must not be punished.
 
+
+\section{Aegis-FL}\label{sec:design}
+Fig.~\ref{fig:arch} gives the overall architecture. Each round, hospitals train, clip and noise their updates and send them through secure aggregation, so the server only ever sees the sum. In parallel each hospital commits to its update and claims a behaviour summary for the auditor. The auditor's detector turns summaries into a risk score, the trust machine turns risk into verification, and the controller chooses audit probabilities under a budget; the policy is committed on the ledger before the round's randomness exists, so anyone can check that the controller kept its bounds.
+
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.98\textwidth]{S0_arch.png}
-\caption{Aegis-FL architecture. The cryptographic layer (secure aggregation, DP, commitments) is unchanged; Aegis-FL adds a summary channel, a detector, trust states and a committed audit controller. Phase 2 can replace the plaintext monitor by a secret-shared one.}
+\caption{Aegis-FL architecture. The cryptographic layer (secure aggregation, DP, commitments) is unchanged and the server still sees only the aggregate. Aegis-FL adds a summary channel to the auditor, a detector, trust states, a budgeted audit controller and a committed policy on the ledger; dashed Phase-2 components replace the plaintext monitor by a secret-shared one.}
 \label{fig:arch}
 \end{figure*}
 
-\section{Aegis-FL}\label{sec:design}
 \textbf{Summaries.} Each hospital claims six features per round: clipped norm, cosine to its previous update, cosine to the last aggregate, change in public-validation loss, prediction drift on a public probe set, and a random sketch of the update. Audit recomputes them from the committed update.
 
 \textbf{Detector.} For each hospital, an EWMA baseline of every feature is kept and \emph{quarantined}: it stops updating while the hospital is not trusted, so an attacker cannot drag it. Risk combines a within-hospital score $z^T$ and a cross-hospital score $z^X$ against a robust crowd reference, with a heterogeneity offset $z^H$ so that a hospital that was always different is not suspicious by itself. A coordination score for colluders was tried and gave no benefit (E4).
@@ -110,6 +113,15 @@ $n$ hospitals train a shared model; a server aggregates under secure aggregation
 \textbf{Contract extension.} The controller \texttt{commitPolicy}es its probabilities before the beacon exists; \texttt{verifyPolicy} checks the bounds, the budget and the privacy accountant on chain. It proves \emph{constraint compliance}, not that the risk estimate was right. On the Hardhat chain a commit costs 708,443 gas per round, an audit allocation 125,047.
 
 \section{Phase-2 Privacy Extensions}\label{sec:phase2}
+Fig.~\ref{fig:arch2} shows how the Phase-2 components attach to the platform of Fig.~\ref{fig:arch}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{S3_phase2_arch.png}
+\caption{Phase-2 architecture: the adaptive noise schedule uses public inputs only; three semi-honest validators compute the secret-shared monitor and reveal crowd statistics and one score per hospital; the auditor, ledger and server are as in Fig.~\ref{fig:arch}. The grey box states what is not protected.}
+\label{fig:arch2}
+\end{figure}
+
 \textbf{Adaptive DP with exact accounting.} The base platform uses a fixed noise multiplier. Under distributed DP the R\'enyi cost over $T$ rounds depends only on the \emph{mass} $\sum_t 1/z_t^2$, so any schedule with $\sum_t 1/z_t^2\le M_{\max}$ has the same $(\eps,\delta)$ as fixed noise; a hard cap refuses rounds that would exceed the budget. We test a back-loaded schedule (method of record) and a plateau-reactive one. The argument relies on the privacy-filter result for R\'enyi DP, which we cite via \cite{kiani2025time} and did not re-derive, and on a public validation set.
 
 \textbf{Secret-shared monitor.} Hospitals secret-share their summaries among three validators (field $2^{61}-1$, fixed point $2^{14}$, additive or Shamir shares, Beaver triples from a trusted dealer); the validators compute crowd means and variances and one score per hospital. Table~\ref{tab:vis} states what each party sees. The protocol is semi-honest only, drops per-hospital temporal baselines and the coordination feature, and still reveals one score per hospital per round.
