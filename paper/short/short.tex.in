@@ -61,7 +61,7 @@ $n$ hospitals train a shared model; a server aggregates under secure aggregation
 \section{Aegis-FL}\label{sec:design}
 Fig.~\ref{fig:arch} gives the overall architecture. Each round, hospitals train, clip and noise their updates and send them through secure aggregation, so the server only ever sees the sum. In parallel each hospital commits to its update and claims a behaviour summary for the auditor. The auditor's detector turns summaries into a risk score, the trust machine turns risk into verification, and the controller chooses audit probabilities under a budget; the policy is committed on the ledger before the round's randomness exists, so anyone can check that the controller kept its bounds.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{S0_arch.png}
 \caption{Aegis-FL architecture. The cryptographic layer (secure aggregation, DP, commitments) is unchanged and the server still sees only the aggregate. Aegis-FL adds a summary channel to the auditor, a detector, trust states, a budgeted audit controller and a committed policy on the ledger; dashed Phase-2 components replace the plaintext monitor by a secret-shared one.}
@@ -129,7 +129,7 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 
 \input{tables/s_audit}
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{S1_main.png}
 \caption{(a) Fraction of attackers banned (the original platform bans none); (b) audit efficiency at 16 hospitals; (c) backdoor attack success rate against robust aggregators (lower is better).}
@@ -147,6 +147,13 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 \textbf{Collusion and cost in detail.} Table~\ref{tab:coll} shows that detection of colluding hospitals falls steadily as their share grows and collapses at 40\%; the coordination score gives no benefit over the detector without it, so we report it as a negative result. Table~\ref{tab:ovh} shows the cost: detector time grows roughly quadratically with the number of hospitals because the coordination score compares all pairs, while the secret-shared monitor's communication grows about linearly. Both figures are computation only on one machine, so they are lower bounds on a deployment with network latency.
 
 \section{Results: Phase-2 Extensions}\label{sec:eval2}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{S2_phase2.png}
+\caption{Phase 2. (a) Flag rates of the secret-shared and plaintext monitors; (b) flip100 flag rate under noise on the summaries; (c) forged-summary attackers banned under three verification policies.}
+\label{fig:phase2}
+\end{figure*}
+
 \textbf{Adaptive DP.} Accounting holds by construction (maximum $\eps$ @@V("2:e11_adaptive_dp","eps_max",scenario="honest",system="Adaptive: backload",fmt=".2f")@@, never above budget). The accuracy gain over fixed noise is small and not significant (honest: @@SUB("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="honest",fmt="+.3f")@@, @@PQ("2:e11_adaptive_dp","acc","Adaptive: backload","Fixed noise",scenario="honest")@@), and convergence is \emph{slower} (accuracy AUC @@V("2:e11_adaptive_dp","acc_auc",scenario="honest",system="Adaptive: backload",fmt=".3f")@@ vs.\ @@V("2:e11_adaptive_dp","acc_auc",scenario="honest",system="Fixed noise",fmt=".3f")@@). The plateau schedule is no better than fixed noise, and membership inference stays near chance for every system (AUC @@V("2:e11_adaptive_dp","mia_auc",scenario="honest",system="Fixed noise",fmt=".3f")@@ fixed, @@V("2:e11_adaptive_dp","mia_auc",scenario="honest",system="Adaptive: backload",fmt=".3f")@@ adaptive), so the privacy comparison rests on the accounting only.
 
 \textbf{Secret-shared monitor.} It flags @@V("2:e12_mpc_monitor","det_flag",scenario="flip100",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".0f")@@\% of flip100 attackers against @@V("2:e12_mpc_monitor","det_flag",scenario="flip100",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".0f")@@\% for the plaintext detector and matches its clear-text twin (@@V("2:e12_mpc_monitor","det_flag",scenario="flip100",system="Same maths, no MPC (reference)",scale=100,fmt=".0f")@@\%) up to fixed-point rounding, but with more false flags on honest hospitals (@@V("2:e12_mpc_monitor","fp_flag_rate",scenario="honest",system="MPC monitor (additive, 3 validators)",scale=100,fmt=".1f")@@\% vs.\ @@V("2:e12_mpc_monitor","fp_flag_rate",scenario="honest",system="Phase-1 detector (plaintext summaries)",scale=100,fmt=".1f")@@\%) and the highest false-ban rate in the ablation. It tolerates summary noise up to $s=0.1$ and collapses at $s=0.25$; the plaintext detector collapses from $s=0.1$ (Fig.~\ref{fig:phase2}b). Leakage regressions give held-out $R^2\le0$ on every channel, \emph{including} the plaintext channel, so we do not claim an empirical privacy advantage.
@@ -163,12 +170,6 @@ Table~\ref{tab:prf} gives the per-scenario view of this comparison: the MPC moni
 
 Table~\ref{tab:abl} adds one mechanism at a time. The trigger feature, ZK proof and adaptive DP each move one metric in the intended direction, but increments are mixed: shift false bans rise from @@V("2:e17_ablation","fp_ban",scenario="shift",system="A1 Phase-1 Aegis-FL",fmt=".2f")@@ to @@V("2:e17_ablation","fp_ban",scenario="shift",system="A4 + adaptive DP",fmt=".2f")@@ by A4, and the secret-shared monitor (A6) has the highest honest false-ban rate. Accuracy of Aegis-FL and the original platform stays within about 0.01 of each other in every scenario of Table~\ref{tab:base}, below FedAvg and most robust baselines (not Krum), which need individual updates and so run without secure aggregation or DP.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.98\textwidth]{S2_phase2.png}
-\caption{Phase 2. (a) Flag rates of the secret-shared and plaintext monitors; (b) flip100 flag rate under noise on the summaries; (c) forged-summary attackers banned under three verification policies.}
-\label{fig:phase2}
-\end{figure*}
 
 \begin{table}[t]
 \centering\scriptsize

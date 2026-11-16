@@ -93,7 +93,7 @@ $n$ hospitals train a shared model; a server aggregates under secure aggregation
 \section{Aegis-FL}\label{sec:design}
 Fig.~\ref{fig:arch} gives the overall architecture. Each round, hospitals train, clip and noise their updates and send them through secure aggregation, so the server only ever sees the sum. In parallel each hospital commits to its update and claims a behaviour summary for the auditor. The auditor's detector turns summaries into a risk score, the trust machine turns risk into verification, and the controller chooses audit probabilities under a budget; the policy is committed on the ledger before the round's randomness exists, so anyone can check that the controller kept its bounds.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{S0_arch.png}
 \caption{Aegis-FL architecture. The cryptographic layer (secure aggregation, DP, commitments) is unchanged and the server still sees only the aggregate. Aegis-FL adds a summary channel to the auditor, a detector, trust states, a budgeted audit controller and a committed policy on the ledger; dashed Phase-2 components replace the plaintext monitor by a secret-shared one.}
@@ -201,7 +201,7 @@ uniform 100\% & 0.56 & 15.72 & 1.000 & 0.125 \\
 \end{table}
 
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{S1_main.png}
 \caption{(a) Fraction of attackers banned (the original platform bans none); (b) audit efficiency at 16 hospitals; (c) backdoor attack success rate against robust aggregators (lower is better).}
@@ -281,6 +281,13 @@ hospitals & detector ms/rnd & MPC ms/rnd & MPC kB/rnd \\
 \textbf{Collusion and cost in detail.} Table~\ref{tab:coll} shows that detection of colluding hospitals falls steadily as their share grows and collapses at 40\%; the coordination score gives no benefit over the detector without it, so we report it as a negative result. Table~\ref{tab:ovh} shows the cost: detector time grows roughly quadratically with the number of hospitals because the coordination score compares all pairs, while the secret-shared monitor's communication grows about linearly. Both figures are computation only on one machine, so they are lower bounds on a deployment with network latency.
 
 \section{Results: Phase-2 Extensions}\label{sec:eval2}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{S2_phase2.png}
+\caption{Phase 2. (a) Flag rates of the secret-shared and plaintext monitors; (b) flip100 flag rate under noise on the summaries; (c) forged-summary attackers banned under three verification policies.}
+\label{fig:phase2}
+\end{figure*}
+
 \textbf{Adaptive DP.} Accounting holds by construction (maximum $\eps$ 7.97, never above budget). The accuracy gain over fixed noise is small and not significant (honest: +0.007, $p=0.333$), and convergence is \emph{slower} (accuracy AUC 0.767 vs.\ 0.786). The plateau schedule is no better than fixed noise, and membership inference stays near chance for every system (AUC 0.515 fixed, 0.511 adaptive), so the privacy comparison rests on the accounting only.
 
 \textbf{Secret-shared monitor.} It flags 95\% of flip100 attackers against 75\% for the plaintext detector and matches its clear-text twin (90\%) up to fixed-point rounding, but with more false flags on honest hospitals (1.5\% vs.\ 0.0\%) and the highest false-ban rate in the ablation. It tolerates summary noise up to $s=0.1$ and collapses at $s=0.25$; the plaintext detector collapses from $s=0.1$ (Fig.~\ref{fig:phase2}b). Leakage regressions give held-out $R^2\le0$ on every channel, \emph{including} the plaintext channel, so we do not claim an empirical privacy advantage.
@@ -338,12 +345,6 @@ A6 secret-shared monitor & 0.50 & 0.30 & 0.30 & 0.40 & 1.00 \\
 
 Table~\ref{tab:abl} adds one mechanism at a time. The trigger feature, ZK proof and adaptive DP each move one metric in the intended direction, but increments are mixed: shift false bans rise from 0.10 to 0.20 by A4, and the secret-shared monitor (A6) has the highest honest false-ban rate. Accuracy of Aegis-FL and the original platform stays within about 0.01 of each other in every scenario of Table~\ref{tab:base}, below FedAvg and most robust baselines (not Krum), which need individual updates and so run without secure aggregation or DP.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.98\textwidth]{S2_phase2.png}
-\caption{Phase 2. (a) Flag rates of the secret-shared and plaintext monitors; (b) flip100 flag rate under noise on the summaries; (c) forged-summary attackers banned under three verification policies.}
-\label{fig:phase2}
-\end{figure*}
 
 \begin{table}[t]
 \centering\scriptsize
