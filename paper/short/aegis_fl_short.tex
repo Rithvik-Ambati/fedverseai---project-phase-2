@@ -10,6 +10,7 @@
 \usepackage{xcolor}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{placeins}
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{./}{figures/}}
 \newcommand{\eps}{\varepsilon}
@@ -18,6 +19,9 @@
 \setlength{\floatsep}{6pt plus 2pt minus 2pt}
 \setlength{\intextsep}{6pt plus 2pt minus 2pt}
 \setlength{\abovecaptionskip}{3pt}
+\renewcommand{\topfraction}{0.9}\renewcommand{\dbltopfraction}{0.9}\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}\setcounter{dbltopnumber}{3}\setcounter{totalnumber}{6}
 
 \begin{document}
 \title{Aegis-FL: Behavioural Security with Verifiable, Trust-Driven Auditing\\ for Secure Federated Learning}
@@ -180,6 +184,13 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 \label{fig:phase2}
 \end{figure*}
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{S4_extra.png}
+\caption{Further views. (a) Test accuracy per round, mean over seeds with standard-error band, fixed versus adaptive noise on honest data; (b) rounds until a ban and attacker rounds that reach the aggregate, per attack (ban time is averaged over runs in which a ban occurred); (c) held-out $R^2$ of a linear leakage probe on each shared channel (0 = no better than a constant predictor); no channel exceeds zero.}
+\label{fig:extra}
+\end{figure*}
+
 \textbf{Adaptive DP.} Accounting holds by construction (maximum $\eps$ 7.97, never above budget). The accuracy gain over fixed noise is small and not significant (honest: +0.007, $p=0.333$), and convergence is \emph{slower} (accuracy AUC 0.767 vs.\ 0.786). The plateau schedule is no better than fixed noise, and membership inference stays near chance for every system (AUC 0.515 fixed, 0.511 adaptive), so the privacy comparison rests on the accounting only.
 
 \textbf{Secret-shared monitor.} It flags 95\% of flip100 attackers against 75\% for the plaintext detector and matches its clear-text twin (90\%) up to fixed-point rounding, but with more false flags on honest hospitals (1.5\% vs.\ 0.0\%) and the highest false-ban rate in the ablation. It tolerates summary noise up to $s=0.1$ and collapses at $s=0.25$; the plaintext detector collapses from $s=0.1$ (Fig.~\ref{fig:phase2}b). Leakage regressions give held-out $R^2\le0$ on every channel, \emph{including} the plaintext channel, so we do not claim an empirical privacy advantage.
@@ -192,12 +203,6 @@ Per scenario, the secret-shared monitor trades precision for recall: on flip100 
 
 Fig.~\ref{fig:extra} gives three further views. In (a) the adaptive schedule starts below fixed noise and reaches a similar level by the end of training, consistent with the lower accuracy AUC reported above. In (b), a full label-flipper is banned after 3.3 rounds on average and a quarter-strength flipper only after 8.0 (in the few runs where it is banned at all); attackers still reach the aggregate in 6.3 rounds before the ban, against 9.0 for the original platform, so detection is fast but not instantaneous. In (c) the leakage probe recovers nothing beyond a constant predictor from any channel, including the plaintext channel (R$^2$ = -0.216 for features and sketch, -0.009 for the secret-shared output); the probe is linear, so this is an absence of evidence of leakage, not a proof of privacy.
 
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=0.98\textwidth]{S4_extra.png}
-\caption{Further views. (a) Test accuracy per round, mean over seeds with standard-error band, fixed versus adaptive noise on honest data; (b) rounds until a ban and attacker rounds that reach the aggregate, per attack (ban time is averaged over runs in which a ban occurred); (c) held-out $R^2$ of a linear leakage probe on each shared channel (0 = no better than a constant predictor); no channel exceeds zero.}
-\label{fig:extra}
-\end{figure*}
 
 In an ablation that adds one mechanism at a time (E17) the trigger feature, ZK proof and adaptive DP each move one metric in the intended direction, but increments are mixed: shift false bans rise from 0.10 to 0.20 by A4, and the secret-shared monitor (A6) has the highest honest false-ban rate. Accuracy of Aegis-FL and the original platform stays within about 0.01 of each other in every scenario of Table~\ref{tab:base}, below FedAvg and most robust baselines (not Krum), which need individual updates and so run without secure aggregation or DP.
 
@@ -224,6 +229,7 @@ Monitor leaks less than plaintext & not demonstrated\\
 \end{tabular}
 \end{table}
 
+\FloatBarrier
 \section{Discussion and Limitations}\label{sec:limits}
 \textbf{Supported.} Behavioural monitoring catches in-bound poisoning that norm checks cannot, with few false flags; trust-driven verification is more audit-efficient than uniform audits; the committed policy is checkable on chain. \textbf{Not supported.} Accuracy, backdoors, strong collusion, mimicry, forged nonlinear features and monitoring under strong noise are not solved, and Phase-2 mechanisms give mostly small or non-significant gains. \textbf{Limitations.} (1) Tuned at 8 hospitals on overlapping attack families; (2) synthetic, small data; (3) trusted auditor, a single point of failure; (4) the behaviour channel is outside the DP guarantee; (5) demo-sized cryptography on one machine; (6) a ban slightly raises the $\eps$ of the others under distributed noise; (7) our adaptive schedule is not that of \cite{kiani2025time}; (8) the secret-shared monitor is semi-honest with a trusted dealer, and the proof covers only the linear sketch; (9) FLAURA \cite{flaura2026}, FedDefender \cite{gill2023feddefender} and others were not re-implemented and no numerical comparison with any published system is made. Full tables, ablations, per-seed results and contract details are in the extended version and repository.
 
