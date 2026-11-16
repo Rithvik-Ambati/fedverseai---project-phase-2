@@ -120,6 +120,27 @@ def tables2():
     write("s_abl", wrap_table(rows, ["configuration", "flip100 ban", "backdoor flag", "shift FP ban", "honest FP ban", "forged ban"], "lrrrrr",
         "Phase-2 ablation ladder (E17): each row adds one mechanism. Increments are mixed, and the secret-shared monitor has the highest false-ban rate.", "tab:abl"))
 
+
+def tables3():
+    rows = []
+    for n in (16, 32):
+        for fr in (0.1, 0.2, 0.3, 0.4):
+            r = ["%d / %d" % (n, int(fr * 100)) + chr(92) + "%"]
+            for sysn in ("Original", "Aegis-FL (no coordination score)", "Aegis-FL"):
+                r.append(rp.V("e4_collusion", "det_ban", ".2f", n=n, frac=fr, scenario="collude", system=sysn))
+            r.append(rp.V("e4_collusion", "fp_ban", ".3f", n=n, frac=fr, scenario="collude", system="Aegis-FL"))
+            rows.append(r)
+    write("s_coll", wrap_table(rows, ["hospitals / colluders", "ban Orig.", "ban no-coord.", "ban Aegis", "FP ban Aegis"], "lrrrr",
+        "Collusion (E4): fraction of colluders banned. Detection falls with the colluding fraction and collapses at 40\\%; the coordination score adds no benefit.", "tab:coll"))
+    rows = []
+    for n in (8, 16, 32, 64):
+        r = ["%d" % n, rp.V("e8_overhead", "detector_ms_per_round", ".1f", n=n)]
+        r.append(rp.V("2:e18_overhead", "ms_per_round", ".1f", kind="mpc", scheme="additive", n=n))
+        r.append(rp.V("2:e18_overhead", "kbytes_per_round", ".1f", kind="mpc", scheme="additive", n=n))
+        rows.append(r)
+    write("s_ovh", wrap_table(rows, ["hospitals", "detector ms/rnd", "MPC ms/rnd", "MPC kB/rnd"], "rrrr",
+        "Overhead (computation only, one process, no network latency): plaintext detector (E8) and additive secret-shared monitor (E18).", "tab:ovh"))
+
 # ------------------------------------------------------------------ figures
 def panel_label(ax, t):
     ax.text(-0.02, 1.08, t, transform=ax.transAxes, fontsize=8, fontweight="bold")
@@ -254,6 +275,7 @@ def render():
 if __name__ == "__main__":
     tables()
     tables2()
+    tables3()
     fig_arch()
     fig_main()
     fig_phase2()
