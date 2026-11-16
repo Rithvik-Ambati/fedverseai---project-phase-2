@@ -164,7 +164,7 @@ def panel_label(ax, t):
 
 def fig_arch():
     from matplotlib.patches import FancyBboxPatch
-    fig, ax = plt.subplots(figsize=(7.2, 3.2))
+    fig, ax = plt.subplots(figsize=(7.2, 2.7))
     ax.axis("off")
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 46)
