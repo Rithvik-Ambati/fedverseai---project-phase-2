@@ -141,8 +141,6 @@ ledger & commitments, policy, strikes & same, plus proof hashes\\
 \end{tabular}
 \end{table}
 
-\textbf{Why the accounting holds.} Under distributed DP each of the $h$ honest hospitals adds Gaussian noise with standard deviation $z_tC/\sqrt{h}$ in round $t$, and the sum has noise scale $z_tC$. The R\'enyi divergence of order $\alpha$ of a Gaussian mechanism with multiplier $z_t$ is $\alpha/(2z_t^2)$, and composition adds these terms, so after $T$ rounds the cost is $(\alpha/2)\sum_t z_t^{-2}$. It therefore depends only on $\sum_t 1/z_t^2$: any schedule with the same mass has the same $(\eps,\delta)$, and the hard cap simply refuses rounds that would push the total past the budget. This is an accounting identity, not a utility claim, which is why the accuracy result is reported separately and is negative.
-
 \textbf{ZK sketch proof and trigger feature.} A Sigma-protocol proof shows that the claimed sketch $s$ equals $Au$ for the committed $u$; it covers the \emph{linear} sketch, not the nonlinear features and not benignity. A trigger-sensitivity feature probes the model for backdoor patterns, and \emph{early intervention} verifies suspicious hospitals sooner.
 
 \section{Experimental Setup}\label{sec:setup}
@@ -172,11 +170,7 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 
 \textbf{Backdoors and baselines (Table~\ref{tab:base}, Fig.~\ref{fig:main}c).} \textbf{The backdoor is not mitigated:} attack success is 0.38 with Aegis-FL against 0.37 for the original platform. The robust aggregators do better (Multi-Krum 0.16, FLTrust 0.22, trimmed mean 0.22), but they inspect individual updates and so do not run under secure aggregation or DP. \textbf{Collusion and mimicry.} Detection collapses at 40\% colluders (12\% banned at 16 hospitals), and mimicking attackers evade the Phase-1 detector. \textbf{Protecting the behaviour channel costs detection:} with noise $s=0.1$ on the summaries, flip100 bans drop from 35\% to 0\%. \textbf{Forged summaries} evade the risk-gated configuration (ban 0\%) but not verify-all-audited (95\%). \textbf{Overhead.} A summary is 152 bytes per hospital per round; detector time is 3.23 ms per round at 8 and 147 ms at 64 hospitals.
 
-\input{tables/s_coll}
-
-\input{tables/s_ovh}
-
-\textbf{Collusion and cost in detail.} Table~\ref{tab:coll} shows that detection of colluding hospitals falls steadily as their share grows and collapses at 40\%; the coordination score gives no benefit over the detector without it, so we report it as a negative result. Table~\ref{tab:ovh} shows the cost: detector time grows roughly quadratically with the number of hospitals because the coordination score compares all pairs, while the secret-shared monitor's communication grows about linearly. Both figures are computation only on one machine, so they are lower bounds on a deployment with network latency.
+\textbf{Collusion and cost.} Detection of colluding hospitals falls as their share grows: at 16 hospitals 62\% of colluders are banned at a 10\% share, 42\% at 30\% and 12\% at 40\%, against 0\% for the original platform; the coordination score gives no benefit over the detector without it (23\% at 40\%), a negative result. Detector time grows roughly quadratically with the number of hospitals (3.2 ms per round at 8, 147 ms at 64), while the secret-shared monitor takes 5.7 ms and 25 kB per round at 64; these are single-process computation times without network latency.
 
 \section{Results: Phase-2 Extensions}\label{sec:eval2}
 \begin{figure*}[!t]
@@ -192,9 +186,7 @@ UCI Heart Disease, split non-IID into $n=8$ (E1), 16 (E3, E4) or 32 hospitals; a
 
 \textbf{Coarse summaries.} Quantising the shared summary values trades detection for exposure: with 4-bit values the secret-shared monitor flags 100\% of flip100 attackers, and with 2-bit values 70\%, at a false-flag rate of 2.5\% on honest hospitals. Coarse values reveal less to a validator, and 4 bits cost nothing in this test while 2 bits cost detection; we note that our leakage tests could not show an advantage over the plaintext channel, so this is an argument about exposure, not a measured privacy gain.
 
-\input{tables/s_prf}
-
-Table~\ref{tab:prf} gives the per-scenario view of this comparison: the MPC monitor's higher recall comes with lower precision, so it flags more honest hospitals along with more attackers.
+Per scenario, the secret-shared monitor trades precision for recall: on flip100 its precision is 0.76 against 0.98 for the plaintext detector, while recall is 0.46 against 0.29; F1 differences are not significant.
 
 \textbf{ZK proof, trigger feature and early intervention.} The proof catches fully forged sketches (ban 100\%) but not forged nonlinear features (0\%); verify-all-audited still catches them (90\%). Proof generation takes 261 ms and verification 234 ms. The trigger feature raises backdoor flags from 5\% to 65\%, but backdoor success only falls from 0.402 to 0.348 ($p=0.330$). Early intervention helps alternating collusion (ban 0.16 to 0.39, $p<0.001$) but not plain collusion.
 
@@ -237,7 +229,7 @@ Monitor leaks less than plaintext & not demonstrated\\
 \section{Discussion and Limitations}\label{sec:limits}
 \textbf{Supported.} Behavioural monitoring catches in-bound poisoning that norm checks cannot, with few false flags; trust-driven verification is more audit-efficient than uniform audits; the committed policy is checkable on chain. \textbf{Not supported.} Accuracy, backdoors, strong collusion, mimicry, forged nonlinear features and monitoring under strong noise are not solved, and Phase-2 mechanisms give mostly small or non-significant gains. \textbf{Limitations.} (1) Tuned at 8 hospitals on overlapping attack families; (2) synthetic, small data; (3) trusted auditor, a single point of failure; (4) the behaviour channel is outside the DP guarantee; (5) demo-sized cryptography on one machine; (6) a ban slightly raises the $\eps$ of the others under distributed noise; (7) our adaptive schedule is not that of \cite{kiani2025time}; (8) the secret-shared monitor is semi-honest with a trusted dealer, and the proof covers only the linear sketch; (9) FLAURA \cite{flaura2026}, FedDefender \cite{gill2023feddefender} and others were not re-implemented and no numerical comparison with any published system is made. Full tables, ablations, per-seed results and contract details are in the extended version and repository.
 
-\textbf{Reproducibility.} Every number in this paper is computed from the raw per-seed result files by the script that builds the paper, the Phase-2 modules have unit tests (126 tests passing at the time of writing, including checks of the adaptive-DP accounting against the repository's R\'enyi accountant and of the MPC output against its clear-text twin), and the exact tuned parameters are stored next to the results. We report negative and null results in the main text and do not select seeds or scenarios after seeing results.
+\textbf{Reproducibility.} Every number is computed from the raw per-seed result files by the script that builds the paper, and the Phase-2 modules have unit tests (126 passing at the time of writing). Negative and null results are reported in the main text.
 
 \section{Conclusion}
 We added a behavioural layer, trust states and a committed audit policy to a secure-aggregation, DP, ledger-backed FL platform. On our synthetic benchmark it detects in-bound poisoning the base platform cannot and verifies more efficiently than uniform audits, but does not improve accuracy significantly, does not mitigate backdoors, and fails under strong collusion, mimicry and forged features. Phase 2 gives exact accounting for adaptive noise, a secret-shared monitor and a proof for the linear sketch, with small, mixed empirical gains. Code, raw results and scripts reproduce every number.
