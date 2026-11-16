@@ -276,7 +276,7 @@ def fig_phase2():
 
 def fig_extra():
     import ast
-    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.1), gridspec_kw={"width_ratios": [1.0, 1.0, 1.15]})
+    fig, axs = plt.subplots(1, 3, figsize=(7.2, 1.85), gridspec_kw={"width_ratios": [1.0, 1.0, 1.15]})
     d = rp._df("2:e11_adaptive_dp")
     d = d[d.scenario == "honest"]
     for sysn, col, lab in (("Fixed noise", GREY, "fixed noise"), ("Adaptive: backload", BLUE, "adaptive (back-loaded)")):
