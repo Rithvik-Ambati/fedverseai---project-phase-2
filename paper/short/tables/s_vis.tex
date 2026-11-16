@@ -1,0 +1,14 @@
+\begin{table}[t]
+\centering\scriptsize
+\caption{What each party observes: Phase-1 plaintext monitor (P1) versus secret-shared monitor (P2).}\label{tab:vis}
+\begin{tabular}{p{1.25cm}p{2.9cm}p{3.6cm}}
+\toprule
+party & P1 & P2\\
+\midrule
+server & aggregate only & aggregate only\\
+auditor & 5 scalars and a 32-d sketch per hospital & crowd means/variances, one score per hospital, proofs\\
+validator & -- & one random share per value\\
+ledger & commitments, policy, strikes & same, plus proof hashes\\
+\bottomrule
+\end{tabular}
+\end{table}

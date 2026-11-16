@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Audit efficiency (E3): 16 hospitals, pooled over flip100/50/25, sleeper and mimic\_dyn; FP ban on honest and benign-shift runs.}
+\label{tab:audit}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lrrrr}
+\toprule
+policy & ban & audits/rnd & honest exposure & FP ban \\
+\midrule
+uniform 10\% & 0.04 & 1.63 & 0.102 & 0.000 \\
+Aegis-FL 10\% & 0.33 & 1.54 & 0.086 & 0.000 \\
+uniform 25\% & 0.21 & 4.14 & 0.261 & 0.000 \\
+Aegis-FL 25\% & 0.44 & 3.97 & 0.243 & 0.050 \\
+uniform 50\% & 0.36 & 7.93 & 0.500 & 0.150 \\
+uniform 100\% & 0.56 & 15.72 & 1.000 & 0.125 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
