@@ -141,6 +141,22 @@ def tables3():
     write("s_ovh", wrap_table(rows, ["hospitals", "detector ms/rnd", "MPC ms/rnd", "MPC kB/rnd"], "rrrr",
         "Overhead (computation only, one process, no network latency): plaintext detector (E8) and additive secret-shared monitor (E18).", "tab:ovh"))
 
+
+def tables4():
+    PL, MP = "Phase-1 detector (plaintext summaries)", "MPC monitor (additive, 3 validators)"
+    rows = []
+    for sc in ("flip100", "signflip1", "replace", "sleeper", "backdoor", "collude"):
+        r = [esc(sc)]
+        for m in ("precision", "recall", "f1"):
+            for sysn in (PL, MP):
+                try:
+                    r.append(rp.V("2:e12_mpc_monitor", m, ".2f", system=sysn, scenario=sc))
+                except Exception:
+                    r.append("--")
+        rows.append(r)
+    write("s_prf", wrap_table(rows, ["scenario", "P plain", "P MPC", "R plain", "R MPC", "F1 plain", "F1 MPC"], "lrrrrrr",
+        "Secret-shared (MPC) versus plaintext monitor (E12): precision (P), recall (R) and F1 of per-hospital flags. Recall is similar or higher with the MPC monitor, precision is lower; F1 differences are not significant.", "tab:prf"))
+
 # ------------------------------------------------------------------ figures
 def panel_label(ax, t):
     ax.text(-0.02, 1.08, t, transform=ax.transAxes, fontsize=8, fontweight="bold")
@@ -276,6 +292,7 @@ if __name__ == "__main__":
     tables()
     tables2()
     tables3()
+    tables4()
     fig_arch()
     fig_main()
     fig_phase2()

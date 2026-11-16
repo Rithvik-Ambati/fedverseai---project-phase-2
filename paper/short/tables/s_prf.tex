@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Secret-shared (MPC) versus plaintext monitor (E12): precision (P), recall (R) and F1 of per-hospital flags. Recall is similar or higher with the MPC monitor, precision is lower; F1 differences are not significant.}
+\label{tab:prf}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lrrrrrr}
+\toprule
+scenario & P plain & P MPC & R plain & R MPC & F1 plain & F1 MPC \\
+\midrule
+flip100 & 0.98 & 0.76 & 0.29 & 0.46 & 0.50 & 0.56 \\
+signflip1 & 0.99 & 0.76 & 0.47 & 0.56 & 0.68 & 0.62 \\
+replace & 0.98 & 0.68 & 0.39 & 0.35 & 0.66 & 0.54 \\
+sleeper & 0.92 & 0.71 & 0.23 & 0.45 & 0.56 & 0.53 \\
+backdoor & 0.50 & 0.35 & 0.01 & 0.10 & 0.36 & 0.29 \\
+collude & 0.98 & 0.69 & 0.17 & 0.15 & 0.42 & 0.34 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
