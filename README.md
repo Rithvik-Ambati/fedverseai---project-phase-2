@@ -6,6 +6,8 @@ Several hospitals train one heart-disease model together without sharing a singl
 
 Everything here runs on a laptop, with no GPU and no cloud account. The project is the *Phase 2* capstone of Team 23UG047, Amrita School of Computing, Bengaluru (see [Credits](#credits)).
 
+**Demo for presentations:** `python -m streamlit run demo_studio.py` opens the full interactive demo (attack lab, base-platform lab with the real blockchain, crypto toys, evidence table). `README_DEMO.md` is the presenter's guide: how to start it, a 10-minute script, the numbers and the questions you will get.
+
 > **Short version:** `pip install -r requirements.txt`, then `python demo_attacks.py` shows 13 attacks being stopped; `python -m streamlit run app.py` opens a dashboard; `python -m pytest tests -q` runs 66 tests. The table in the next section tells you what every command produces.
 
 ---
