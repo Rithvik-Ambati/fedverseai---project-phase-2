@@ -472,9 +472,9 @@ python report/build_aegis_tables.py && python report/make_aegis_figures.py && py
 
 This regenerates `paper/tables/`, figures F27-F35 (`report_assets/figures/`, `paper/figures/`) and `paper/aegis_fl_paper.tex`; every number in the paper is read from `results/aegis/`. Compile the paper with a LaTeX engine (`pdflatex` twice, or upload `paper/` to Overleaf); a compiled PDF is not included because no LaTeX engine was available when it was prepared.
 
-## Aegis-FL Phase 2: how to reproduce
+## Aegis-FL+ (the extensions): how to reproduce
 
-Phase 2 adds `aegis/adp.py` (adaptive DP), `aegis/mpc.py` (secret-shared behaviour monitor), `aegis/zkbeh.py` (ZK proof of the linear sketch), a backdoor-trigger feature and early intervention. Phase 1 results in `results/aegis/` are frozen; Phase 2 writes to `results/aegis2/`. `fedsec/` is unchanged. Claim-by-claim status, including negative results and what is not implemented, is in `results/aegis2/HEADLINES2.md`; the gap analysis is `results/aegis2/GAP_ANALYSIS.md`.
+Aegis-FL+ adds `aegis/adp.py` (adaptive DP), `aegis/mpc.py` (secret-shared behaviour monitor), `aegis/zkbeh.py` (ZK proof of the linear sketch), a backdoor-trigger feature and early intervention. Phase 1 results in `results/aegis/` are frozen; Phase 2 writes to `results/aegis2/`. `fedsec/` is unchanged. Claim-by-claim status, including negative results and what is not implemented, is in `results/aegis2/HEADLINES2.md`; the gap analysis is `results/aegis2/GAP_ANALYSIS.md`.
 
 **Implemented and tested:** adaptive DP with exact accounting and a hard cap; additive and Shamir secret-shared monitor; sketch proof; trigger feature; early intervention. **Prototype:** three validators in one process, trusted dealer, simulated ledger, demonstration-sized proof group. **Limitations:** no malicious security, no DP on the revealed score, the proof covers only linear sketches, no empirical privacy advantage was found, mimicry and 40% collusion are not detected. No LaTeX engine was available, so the paper is not compiled.
 

@@ -1,9 +1,9 @@
 """One-command simulation of Aegis-FL on the secure federated learning platform.
 
-    python simulate.py                                   # flip100 attacker, 8 hospitals: Original vs Aegis-FL vs Aegis-FL Phase 2
+    python simulate.py                                   # flip100 attacker, 8 hospitals: Original vs Aegis-FL vs Aegis-FL+
     python simulate.py --attack backdoor --hospitals 16
     python simulate.py --attack honest                   # no attacker: shows the false-positive side
-    python simulate.py --system aegis2 --monitor mpc     # Phase 2 with the secret-shared (3-validator) monitor
+    python simulate.py --system aegis2 --monitor mpc     # Aegis-FL+ with the secret-shared (3-validator) monitor
     python simulate.py --list                            # list the attack scenarios
 
 Each run trains a model over UCI Heart Disease split across hospitals, with distributed DP, commitments and the (simulated)
@@ -40,16 +40,16 @@ def _ch2():
 
 
 def systems(monitor):
-    p1 = C1.full_kw()                                       # Phase-1 Aegis-FL exactly as tuned
+    p1 = C1.full_kw()                                       # Aegis-FL exactly as tuned
     w = _ch2()
-    p2 = C1.full_kw(variant="V5_trig")                      # Phase 2: trigger feature + early intervention + adaptive DP + ZK sketch proof
+    p2 = C1.full_kw(variant="V5_trig")                      # Aegis-FL+: trigger feature + early intervention + adaptive DP + ZK sketch proof
     p2["det"] = {k: w["V5_trig"]["params"][k] for k in ("w", "bias")}
     p2.update(extra_feat=True, unc_audit=1.0, zk_sketch=True, adp="backload", adp_kw=dict(p=1.0))
     if monitor == "mpc":
         p2.update(detector="mpc", det=w["mpc"]["params"])
     return {"original": ("Original platform (SecAgg + DP + ledger)", dict(aegis=False)),
-            "aegis": ("Aegis-FL (Phase 1)", p1),
-            "aegis2": ("Aegis-FL Phase 2" + (" (secret-shared monitor)" if monitor == "mpc" else ""), p2)}
+            "aegis": ("Aegis-FL", p1),
+            "aegis2": ("Aegis-FL+" + (" (secret-shared monitor)" if monitor == "mpc" else ""), p2)}
 
 
 SHORT = {"trusted": "T", "uncertain": "U", "suspicious": "S", "": "."}
@@ -94,7 +94,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--eps", type=float, default=8.0, help="privacy budget per hospital (default 8)")
     ap.add_argument("--system", default="all", choices=["all", "original", "aegis", "aegis2"])
-    ap.add_argument("--monitor", default="plaintext", choices=["plaintext", "mpc"], help="Phase-2 monitor")
+    ap.add_argument("--monitor", default="plaintext", choices=["plaintext", "mpc"], help="Aegis-FL+ monitor")
     ap.add_argument("--list", action="store_true", help="list the attack scenarios and exit")
     args = ap.parse_args()
     if args.list:
