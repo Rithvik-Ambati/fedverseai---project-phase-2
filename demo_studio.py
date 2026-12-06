@@ -73,7 +73,7 @@ def heatmap(d, height=None):
     rect = base.mark_rect(stroke="white", strokeWidth=1).encode(
         color=alt.Color("state:N", scale=alt.Scale(domain=list(STATE_COL), range=list(STATE_COL.values())), legend=alt.Legend(title="trust state", orient="right")),
         tooltip=["hospital", "round", "state", alt.Tooltip("R:Q", format=".3f", title="risk score")])
-    txt = base.mark_text(color="white", fontWeight="bold").encode(text="mark:N")
+    txt = base.mark_text(fontWeight="bold").encode(text="mark:N", color=alt.condition((alt.datum.state == "uncertain") | (alt.datum.state == "not monitored"), alt.value("#1d2433"), alt.value("white")))
     rule = alt.Chart(pd.DataFrame({"x": [d["attack_start"]]})).mark_rule(color="#d62828", strokeDash=[5, 3], size=2).encode(x="x:O")
     return (rect + txt + rule).properties(height=height or max(120, 22 * d["n"] + 20))
 

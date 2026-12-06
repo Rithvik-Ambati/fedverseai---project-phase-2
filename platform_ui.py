@@ -86,7 +86,7 @@ def render(key="base"):
                 x=alt.X("client:N", title="client (hospital)", axis=alt.Axis(labelAngle=0)),
                 y=alt.Y("epsilon:Q", title="epsilon spent", scale=alt.Scale(domain=[0, top])),
                 tooltip=["client", alt.Tooltip("epsilon:Q", format=".2f")])
-            labels = bars.mark_text(dy=-8, color="white").encode(text=alt.Text("epsilon:Q", format=".2f"))
+            labels = bars.mark_text(dy=-8, color="#1d2433").encode(text=alt.Text("epsilon:Q", format=".2f"))
             layers = bars + labels
             if st.session_state.get("target_eps"):
                 rule = alt.Chart(pd.DataFrame({"t": [st.session_state["target_eps"]]})).mark_rule(

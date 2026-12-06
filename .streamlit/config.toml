@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#d1495b"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5fb"
+textColor = "#1d2433"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
