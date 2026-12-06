@@ -34,7 +34,7 @@ Tab 2 loads **pre-computed** runs instantly. To rebuild them (about 1 minute): `
 python simulate.py                              # base vs Aegis-FL vs Aegis-FL+, flip100 attacker
 python simulate.py --attack backdoor            # an attack we do NOT solve
 python demo_attacks.py                          # the 13 base-platform attacks (first-semester demo)
-python -m pytest -q                             # 126 tests
+python -m pytest -q                             # 129 tests
 ```
 
 ---
@@ -57,7 +57,7 @@ If the audience remembers only that, the demo worked.
 | 1:30 | **3 · Base platform lab** *(old demo)* | Leave defaults, click **Run**. Show accuracy, the "server's view" cosine ≈ 0, membership-inference AUC near 0.5, per-hospital ε bars | "This is the first semester platform. The server's view of an update has cosine near zero with the truth: it is masked. The final model's membership-inference score is at chance. Every hospital spent the same privacy budget." |
 | 3:00 | **3 · Base platform lab** | Set *malicious client 3* = `scale`, Run; then look at **Security events**. Open **Ledger explorer**, click **Edit a recorded transaction** | "A hospital that boosts its update is audited and banned. Now I edit one ledger entry: the chain check turns red. History cannot be rewritten quietly." |
 | 4:30 | **5 · Attack gallery** | Scroll to the last row | "Seven of eight attacks are caught. The last row, label-flipping inside the norm bound, is not. That is the gap Aegis-FL fills." |
-| 5:00 | **2 · Attack lab** | Scenario **Label-flip, 100%** (default). Show the three result cards, then the three colour grids | "Same attack, three systems. Base platform: the attacker is never flagged, the row stays green. Aegis-FL: it turns yellow, is audited (A), fails verification (✖) and is banned. Aegis-FL+ bans it earlier." |
+| 5:00 | **2 · Attack lab** | Scenario **Label-flip, 100%** (default). Show the three result cards, then the three colour grids | "Same attack, three systems. Base platform: the attacker is never flagged, the row stays grey. Aegis-FL: it turns yellow, is audited (A), and is flagged. Aegis-FL+ audits it, it fails verification (✖) and is banned in round 8." |
 | 6:30 | **2 · Attack lab** | Slide **Replay round** to the ban; show the signals table and risk chart | "Not the size: the attacker's update points against its own history and the crowd, and it makes the public validation loss worse. The server never saw any of this; only the auditor, and in Aegis-FL+ only secret-shared totals." |
 | 7:30 | **2 · Attack lab** | Show the ε bars and the policy hash table | "A banned hospital stops spending privacy budget. Each round's audit policy is committed on chain before the round's randomness, so the auditor cannot cherry-pick." |
 | 8:00 | **4 · Privacy & crypto lab** | *Distributed vs local DP*: move the hospital slider. Then *Secret-shared monitor* | "Distributed DP is why we get 0.77 vs 0.67 accuracy at ε = 8: the noise in the sum is √n smaller than local DP. And Aegis-FL+ never gives the auditor one hospital's summary: it splits it into random shares." |
@@ -99,7 +99,7 @@ If the audience remembers only that, the demo worked.
 | Collusion (16 hospitals) | bans 62% → 12% as colluders go 10% → 40% | `e4_collusion.csv` |
 | Forged summaries | ZK proof bans 100% of fully forged, 0% of forged features | `e16_forged_summaries.csv` |
 | Overhead | 152 bytes per hospital per round; detector 3 ms (8 hospitals) to 147 ms (64) | `e8_overhead.csv` |
-| Tests | 126 pass | `python -m pytest -q` |
+| Tests | 129 pass | `python -m pytest -q` |
 
 ---
 
