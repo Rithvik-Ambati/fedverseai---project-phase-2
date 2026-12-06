@@ -1,6 +1,6 @@
 # Aegis-FL Demo Studio: presenter's guide
 
-One page that contains **both demos**: the first-semester platform demo (federation, real blockchain, tamper test) and the current Aegis-FL / Aegis-FL+ attack lab, plus the crypto toys and the evidence table.
+A three-tab demo: the **Attack lab** (base platform vs Aegis-FL vs Aegis-FL+), the **Privacy & crypto lab**, and the **Evidence** table. The first-semester platform demo (federation, real blockchain, tamper test) is still available on its own: `python -m streamlit run app.py` and `python demo_attacks.py`.
 
 | Name in the demo | What it is | Called in the old report |
 |---|---|---|
@@ -13,7 +13,7 @@ One page that contains **both demos**: the first-semester platform demo (federat
 ## 1. Start it
 
 **Online (nothing to install):** https://fedverseai---project-phase-2.streamlit.app/
-Free apps go to sleep. **Open it 10 minutes before you present** and click through tab 2 once.
+Free apps go to sleep. **Open it 10 minutes before you present** and click through the Attack lab once.
 
 **On your laptop:**
 
@@ -24,9 +24,9 @@ python -m streamlit run demo_studio.py
 ```
 
 Then open http://localhost:8501.
-Tab 2 loads **pre-computed** runs instantly. To rebuild them (about 1 minute): `python aegis_demo.py`
+The Attack lab loads **pre-computed** runs instantly. To rebuild them (about 1 minute): `python aegis_demo.py`
 
-**Real blockchain (laptop only, optional, impressive):** in tab 3 choose *real blockchain (Solidity on local EVM chain)* or *real BFT network (4 Besu QBFT validators)*. This needs Node.js and the `chain/` folder (already in the project). The online version has no Node, so it uses the simulated ledger automatically.
+**Real blockchain (laptop only, optional):** run the stand-alone platform dashboard `python -m streamlit run app.py` and choose *real blockchain (Solidity on local EVM chain)* or *real BFT network (4 Besu QBFT validators)*. This needs Node.js and the `chain/` folder (already in the project).
 
 **Terminal versions** (good backup if the browser misbehaves):
 
@@ -49,22 +49,20 @@ If the audience remembers only that, the demo worked.
 
 ---
 
-## 3. The 10-minute script
+## 3. The 8-minute script
 
 | Min | Tab | Do | Say |
 |---|---|---|---|
-| 0:00 | **1 · The story** | Scroll the three cards and the diagram | "Hospitals want one shared heart-disease model but cannot share records. Plain FL leaks updates, leaks membership, and leaves no record. Our base platform fixes those three. Its blind spot is an update that is small but poisonous. Aegis-FL covers part of that." Point at the diagram: *the server sees only the masked sum; the auditor sees behaviour summaries; the contract commits the audit policy.* |
-| 1:30 | **3 · Base platform lab** *(old demo)* | Leave defaults, click **Run**. Show accuracy, the "server's view" cosine ≈ 0, membership-inference AUC near 0.5, per-hospital ε bars | "This is the first semester platform. The server's view of an update has cosine near zero with the truth: it is masked. The final model's membership-inference score is at chance. Every hospital spent the same privacy budget." |
-| 3:00 | **3 · Base platform lab** | Set *malicious client 3* = `scale`, Run; then look at **Security events**. Open **Ledger explorer**, click **Edit a recorded transaction** | "A hospital that boosts its update is audited and banned. Now I edit one ledger entry: the chain check turns red. History cannot be rewritten quietly." |
-| 4:30 | **5 · Attack gallery** | Scroll to the last row | "Seven of eight attacks are caught. The last row, label-flipping inside the norm bound, is not. That is the gap Aegis-FL fills." |
-| 5:00 | **2 · Attack lab** | Scenario **Label-flip, 100%** (default). Show the three result cards, then the three colour grids | "Same attack, three systems. Base platform: the attacker is never flagged, the row stays grey. Aegis-FL: it turns yellow, is audited (A), and is flagged. Aegis-FL+ audits it, it fails verification (✖) and is banned in round 8." |
-| 6:30 | **2 · Attack lab** | Slide **Replay round** to the ban; show the signals table and risk chart | "Not the size: the attacker's update points against its own history and the crowd, and it makes the public validation loss worse. The server never saw any of this; only the auditor, and in Aegis-FL+ only secret-shared totals." |
-| 7:30 | **2 · Attack lab** | Show the ε bars and the policy hash table | "A banned hospital stops spending privacy budget. Each round's audit policy is committed on chain before the round's randomness, so the auditor cannot cherry-pick." |
-| 8:00 | **4 · Privacy & crypto lab** | *Distributed vs local DP*: move the hospital slider. Then *Secret-shared monitor* | "Distributed DP is why we get 0.77 vs 0.67 accuracy at ε = 8: the noise in the sum is √n smaller than local DP. And Aegis-FL+ never gives the auditor one hospital's summary: it splits it into random shares." |
-| 9:00 | **2 · Attack lab** → scenario **Backdoor** | Show it, **say it fails** | "This one we do not solve: attack success 0.38 vs 0.37. Robust aggregators like Multi-Krum do better, but they need every update in plaintext and cannot run under secure aggregation or DP." |
-| 9:40 | **6 · Evidence** | Click **not supported** | "We report negative results: backdoors, 40% collusion, mimicry, forged nonlinear features, and no significant accuracy gain. Detection, not accuracy, is the claim." |
+| 0:00 | **1 · Attack lab** | Leave the default scenario **Label-flip, 100%**. Read the "What the attacker does" line | "Hospitals train one model without sharing records. The base platform hides updates from the server and keeps a tamper-proof record. Its blind spot: one hospital flips every label but keeps its update small, so every size check passes." |
+| 1:00 | **1 · Attack lab** | Show the three result cards, then the three colour grids | "Same attack, three systems. Base platform: the attacker is never flagged, the row stays grey. Aegis-FL: it turns yellow, is audited (A), and is flagged. Aegis-FL+ audits it, it fails verification (✖) and is banned in round 8." |
+| 2:30 | **1 · Attack lab** | Slide **Replay round** to the ban; show the signals table and the risk chart | "Not the size: the attacker's update points against its own history and the crowd, and it makes the public validation loss worse. The server never saw any of this; only the auditor, and in Aegis-FL+ only secret-shared totals." |
+| 3:30 | **1 · Attack lab** | Show the ε bars and the policy hash table | "A banned hospital stops spending privacy budget. Each round's audit policy is committed on chain before the round's randomness, so the auditor cannot cherry-pick." |
+| 4:15 | **2 · Privacy & crypto lab** | *Distributed vs local DP*: move the hospital slider. Then *Secret-shared monitor* | "Distributed DP is why we get 0.77 vs 0.67 accuracy at ε = 8: the noise in the sum is √n smaller than local DP. And Aegis-FL+ never gives the auditor one hospital's summary: it splits it into random shares." |
+| 5:30 | **2 · Privacy & crypto lab** | *Tamper-evident ledger*: edit block 2 | "Edit one block and every block after it breaks. History cannot be rewritten quietly." |
+| 6:15 | **1 · Attack lab** → scenario **Backdoor** | Show it, **say it fails** | "This one we do not solve: attack success 0.38 vs 0.37. Robust aggregators like Multi-Krum do better, but they need every update in plaintext and cannot run under secure aggregation or DP." |
+| 7:00 | **3 · Evidence** | Click **not supported** | "We report negative results: backdoors, 40% collusion, mimicry, forged nonlinear features, and no significant accuracy gain. Detection, not accuracy, is the claim." |
 
-**5-minute version:** minutes 0:00, 1:30, 5:00, 6:30, 9:00 only.
+**4-minute version:** minutes 0:00, 1:00, 2:30, 6:15 only.
 
 **Rule for live numbers:** a live run is **one seed = one sample**. Say so before quoting any accuracy. The numbers to quote are the 20-seed ones below.
 
@@ -74,13 +72,9 @@ If the audience remembers only that, the demo worked.
 
 | Tab | One-sentence takeaway |
 |---|---|
-| **1 · The story** | Three systems, each built on the one before. The diagram shows who sees what. |
-| **2 · Attack lab** | The same attack against base, Aegis-FL and Aegis-FL+. Colour grid = trust state per hospital per round; **A** audited, **✖** failed, red dashed line = attack start. |
-| **3 · Base platform lab** | Real federation with secure aggregation, distributed DP, commitments, ledger (simulated, real EVM, or 4-validator Besu BFT), 6 attack types, server attacks, ZK norm proof, validation gate. |
-| **4 · Privacy & crypto lab** | Toy versions of: pairwise-mask secure aggregation (and what happens when a server drops a hospital), 3-validator secret sharing (additive and Shamir 2-of-3), distributed vs local DP noise, a hash-chained ledger you can edit. |
-| **5 · Attack gallery** | 13 base-platform attacks, undefended vs defended, and the verdict for each. |
-| **6 · Evidence** | Every claim with its verdict (supported / partly / not supported) and the CSV it comes from, plus the report's figures. |
-| **7 · Presenter guide** | This file. |
+| **1 · Attack lab** | The same attack against base, Aegis-FL and Aegis-FL+. Colour grid = trust state per hospital per round; **A** audited, **✖** failed, red dashed line = attack start. |
+| **2 · Privacy & crypto lab** | Toy versions of: pairwise-mask secure aggregation (and what happens when a server drops a hospital), 3-validator secret sharing (additive and Shamir 2-of-3), distributed vs local DP noise, a hash-chained ledger you can edit. |
+| **3 · Evidence** | Every claim with its verdict (supported / partly / not supported) and the CSV it comes from, plus the report's figures. |
 
 ---
 
@@ -118,7 +112,7 @@ Yes, in Aegis-FL it is trusted and a single point of failure, and the behaviour 
 That the audit controller *kept its rules*: the policy was committed before the round's randomness, the audit budget was respected, the ε cap was enforced. It does **not** prove the controller's risk judgement was right.
 
 **Q. Is the blockchain real?**
-The Solidity contracts run on a local Hardhat EVM chain and a 4-validator Hyperledger Besu QBFT network (tab 3, laptop). The 20-seed experiments use the simulated ledger for speed; gas is measured on the real chain.
+The Solidity contracts run on a local Hardhat EVM chain and a 4-validator Hyperledger Besu QBFT network (stand-alone dashboard, laptop). The 20-seed experiments use the simulated ledger for speed; gas is measured on the real chain.
 
 **Q. What does the ZK proof prove?**
 That the behaviour sketch is consistent with the committed update. It covers the linear sketch only, so forged *nonlinear* features are not caught (0% banned). Verifying every audited hospital catches them (90%).
@@ -159,8 +153,7 @@ They prove ‖u‖ ≤ C. A label-flipped update inside the bound satisfies them
 | Problem | Fix |
 |---|---|
 | Online page shows "Zzzz / wake up" | Click the button; wait about 30 s |
-| Tab 2 slow | Use a ★ preset (instant, pre-computed). A non-preset runs live (20–40 s online, 3 s on a laptop) |
-| Tab 3 slow online | Use 8 clients and 6 rounds; the simulated ledger is the only backend online |
+| Attack lab slow | Use a ★ preset (instant, pre-computed). A non-preset runs live (20–40 s online, 3 s on a laptop) |
 | Browser problem | Use the terminal: `python simulate.py` shows the same story as text |
 | Everything fails | Open the slides: the Attack matrix, Results Summary and Limitations slides carry the story |
 
@@ -170,9 +163,9 @@ They prove ‖u‖ ≤ C. A label-flipped update inside the bound satisfies them
 
 | File | Purpose |
 |---|---|
-| `demo_studio.py` | This demo (all tabs) |
+| `demo_studio.py` | This demo (3 tabs) |
 | `aegis_demo.py` | Runs a scenario, summarises it, caches it (`results/demo_cache/`) |
-| `platform_ui.py` | The first-semester platform lab (also `app.py` stand-alone) |
+| `platform_ui.py` / `app.py` | The first-semester platform dashboard (stand-alone: `streamlit run app.py`) |
 | `simulate.py` | Command-line simulation: base vs Aegis-FL vs Aegis-FL+ |
 | `demo_attacks.py` | The 13 base-platform attacks (output in `results/demo_attacks.md`) |
 | `aegis/` | Aegis-FL and Aegis-FL+ code (detector, trust, controller, adaptive DP, MPC monitor, ZK sketch) |

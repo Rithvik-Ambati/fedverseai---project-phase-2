@@ -2,8 +2,7 @@
 
     python -m streamlit run demo_studio.py
 
-Tabs: story, live attack lab (base platform vs Aegis-FL vs Aegis-FL+), base-platform lab (federation, real blockchain,
-tamper test), privacy and crypto lab, attack gallery, evidence (every claim with its verdict), presenter guide.
+Tabs: live attack lab (base platform vs Aegis-FL vs Aegis-FL+), privacy and crypto lab, evidence (every claim with its verdict).
 """
 import glob
 import hashlib
@@ -16,7 +15,6 @@ import pandas as pd
 import streamlit as st
 
 import aegis_demo as D
-import platform_ui
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 st.set_page_config(page_title="Aegis-FL Demo Studio", page_icon="🛡️", layout="wide")
@@ -132,49 +130,10 @@ with st.sidebar:
     st.info("A live run is **one seed = one sample**. Every number in the report and slides is the mean of 20 seeds (see the Evidence tab).")
     st.caption("Team 23UG047 · CSE498 · Amrita School of Computing, Bengaluru")
 
-tabs = st.tabs(["1 · The story", "2 · Attack lab", "3 · Base platform lab", "4 · Privacy & crypto lab", "5 · Attack gallery", "6 · Evidence", "7 · Presenter guide"])
-
-# ------------------------------------------------------------------ 1. story
-with tabs[0]:
-    st.title("Hospitals train one model together. Nobody sees anybody's data, and nobody can cheat quietly.")
-    st.markdown("Federated learning (FL) lets hospitals train a shared heart-disease model **without moving patient records**. "
-                "Plain FL still leaks updates to the server, leaks membership from the final model, and leaves no tamper-proof record. "
-                "We built a platform that fixes those three, then found its blind spot and built **Aegis-FL** to cover it.")
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.subheader("1 · Base platform")
-        st.markdown("- **Secure aggregation**: the server sees only the *sum*\n- **Distributed DP**: noise split across hospitals (0.77 vs 0.67 accuracy at ε = 8)\n"
-                    "- **Commitments + ledger**: any drop, swap or forgery is detected\n- **Budget enforced by a smart contract**\n- 7 of 8 base attacks caught")
-        st.error("Blind spot: a poisonous update that stays inside the norm bound (e.g. label-flip) passes every check.")
-    with c2:
-        st.subheader("2 · Aegis-FL")
-        st.markdown("- **Behaviour summaries** sent to an auditor, never to the server\n- **Per-hospital baselines** with quarantine (heterogeneity-aware)\n"
-                    "- **Trust states** Trusted → Uncertain → Suspicious → Banned\n- **Budgeted audit controller**: audits go where the risk is\n"
-                    "- **Audit policy committed on chain** before the round's randomness")
-        st.success("Bans 35% of full label-flippers (base: 0%) with 0.3% false flags.")
-    with c3:
-        st.subheader("3 · Aegis-FL+")
-        st.markdown("- **Adaptive DP**: noise schedule, same (ε, δ) and hard cap\n- **Secret-shared monitor**: 3 validators; the auditor sees only crowd totals and one score per hospital\n"
-                    "- **ZK sketch proof**: a hospital cannot forge its fingerprint\n- **Trigger feature + early intervention**")
-        st.warning("Honest results: backdoors, 40% collusion, mimicry and forged nonlinear features are NOT solved.")
-    st.subheader("Where each piece sits")
-    st.graphviz_chart('''digraph G { rankdir=LR; bgcolor="transparent"; node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#eef3fb", color="#6b8cce"]; edge [color="#6b8cce", fontname="Helvetica", fontsize=10];
-      H [label="Hospitals\\n(private data stays here)\\ntrain · clip · DP noise"]; S [label="Aggregation server\\n(untrusted)\\nsees ONLY the masked sum", fillcolor="#fde8e1"];
-      A [label="Auditor\\ndetector → risk score\\ntrust states"]; C [label="Audit controller\\nbudget B, probabilities aᵢ"]; L [label="Smart contract + ledger\\ncommitments · ε budget\\npolicy committed before beacon", fillcolor="#e3f4ef"];
-      M [label="3 validators (Aegis-FL+)\\nsecret-shared monitor", fillcolor="#fff3d6"];
-      H -> S [label="masked update"]; H -> A [label="behaviour summary\\n(Aegis-FL)"]; H -> M [label="shares (Aegis-FL+)", style=dashed]; M -> A [label="crowd totals + 1 score", style=dashed];
-      A -> C [label="risk R"]; C -> L [label="commit policy"]; L -> H [label="audit challenge"]; H -> L [label="commitment"]; S -> L [label="aggregate"]; }''')
-    st.subheader("Headline numbers (mean of 20 test seeds)")
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Label-flippers banned", "35% vs 0%", "Aegis-FL vs base")
-    k2.metric("False flags on honest hospitals", "0.3%", help="E1; 0.1% banned at 8 hospitals, 1.9% at 16 (E2)")
-    k3.metric("Banned at 10% audit budget", "41% vs 4%", "trust-driven vs uniform audits")
-    k4.metric("Accuracy at ε = 8", "0.77 vs 0.67", "distributed vs local DP")
-    st.caption("Sources: results/aegis/e1_poisoning.csv, e2_confusion.csv, e3_audit_budget.csv, results/distributed.csv. Negative results are on the Evidence tab.")
-    st.markdown("➡️ **Next:** open **2 · Attack lab** and run the default attack.")
+tabs = st.tabs(["1 · Attack lab", "2 · Privacy & crypto lab", "3 · Evidence"])
 
 # ------------------------------------------------------------------ 2. attack lab
-with tabs[1]:
+with tabs[0]:
     st.header("Attack lab: the same attack against three systems")
     top = st.columns([2, 1, 1, 1])
     scen = top[0].selectbox("Scenario", list(D.SCENARIO_INFO), index=list(D.SCENARIO_INFO).index("flip100"),
@@ -306,15 +265,8 @@ with tabs[1]:
                 if not a.get("adp") and not a.get("mpc_cost"):
                     st.caption("No extra internals recorded for this run.")
 
-# ------------------------------------------------------------------ 3. base platform lab
-with tabs[2]:
-    st.header("Base platform lab (first-semester demo)")
-    st.caption("Run a real federation with secure aggregation, distributed DP, commitments and a ledger. Switch on an attack and watch the platform catch it. "
-               + ("Real blockchain backends are available on this machine." if platform_ui.HAS_CHAIN else "This machine uses the simulated ledger (the real chain needs Node + Hardhat; see the guide)."))
-    platform_ui.render()
-
 # ------------------------------------------------------------------ 4. privacy & crypto lab
-with tabs[3]:
+with tabs[1]:
     st.header("Privacy and crypto lab: see the mechanisms with real numbers")
     st.caption("Small toy versions of the building blocks, so you can show *why* each one works.")
     a, b, c, e = st.tabs(["Secure aggregation", "Secret-shared monitor (Aegis-FL+)", "Distributed vs local DP", "Tamper-evident ledger"])
@@ -403,20 +355,8 @@ with tabs[3]:
         else:
             st.error(f"History was modified: chain breaks at block {broke + 1} and everything after it")
 
-# ------------------------------------------------------------------ 5. attack gallery
-with tabs[4]:
-    st.header("Attack gallery: what the base platform catches (and what it does not)")
-    st.caption("Each attack is run against an undefended baseline and against the full platform (python demo_attacks.py). Last row is the known limit that Aegis-FL addresses.")
-    md = os.path.join(ROOT, "results", "demo_attacks.md")
-    if os.path.exists(md):
-        st.markdown(open(md, encoding="utf-8").read())
-    mde = os.path.join(ROOT, "results", "demo_attacks_evm.md")
-    if os.path.exists(mde):
-        with st.expander("Same attacks against the real Solidity contract on a local EVM chain"):
-            st.markdown(open(mde, encoding="utf-8").read())
-
 # ------------------------------------------------------------------ 6. evidence
-with tabs[5]:
+with tabs[2]:
     st.header("Evidence: every claim, with its verdict")
     st.caption("We report negative results too. Parsed live from results/aegis/HEADLINES.md and results/aegis2/HEADLINES2.md; each number comes from a CSV in results/.")
 
@@ -475,14 +415,3 @@ with tabs[5]:
         choice = st.selectbox("Figure", list(names), index=0)
         st.image(names[choice], width="stretch")
 
-# ------------------------------------------------------------------ 7. presenter guide
-with tabs[6]:
-    st.header("Presenter guide")
-    st.markdown("**Pre-flight checklist**")
-    for i, item in enumerate(["Open this page once (free apps sleep) and run the default attack", "Phone on silent; tab 2 (Attack lab) ready with the flip100 preset",
-                              "Slides open on the Results Summary and Limitations slides", "Know the three names: Base platform, Aegis-FL, Aegis-FL+",
-                              "Remember: say 'one seed is one sample' before quoting a live number"]):
-        st.checkbox(item, key=f"pf{i}")
-    g = os.path.join(ROOT, "README_DEMO.md")
-    if os.path.exists(g):
-        st.markdown(open(g, encoding="utf-8").read())
